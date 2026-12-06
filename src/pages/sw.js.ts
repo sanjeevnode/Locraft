@@ -18,6 +18,9 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
+    // Navigation preload: the browser starts fetching the page while this worker wakes up,
+    // so a sleeping worker never delays a page change.
+    if (self.registration.navigationPreload) await self.registration.navigationPreload.enable();
     for (const key of await caches.keys()) if (key.startsWith('locraft-') && ![PAGES, ENGINES, ASSETS].includes(key)) await caches.delete(key);
     await self.clients.claim();
   })());
@@ -38,8 +41,9 @@ self.addEventListener('fetch', (e) => {
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
       try {
-        const res = await fetch(req);
-        if (res.ok) (await caches.open(PAGES)).put(url.pathname, res.clone());
+        const res = (await e.preloadResponse) || (await fetch(req));
+        // Keep a copy for offline use without making the page wait for it.
+        if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(PAGES).then((c) => c.put(url.pathname, copy))); }
         return res;
       } catch {
         return (await caches.match(url.pathname)) || (await caches.match('/offline')) || Response.error();
