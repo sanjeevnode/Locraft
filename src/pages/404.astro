@@ -1,0 +1,13 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { Button } from '@/components/ui/Button';
+---
+<BaseLayout title="Page not found">
+  <div class="container">
+    <article class="prose">
+      <h1 class="h-page">This page doesn't exist</h1>
+      <p class="lead">The tool you're looking for may have moved. Try searching for it instead.</p>
+      <p style="margin-top: var(--space-6)"><Button variant="primary" href="/#tools" icon="search">Browse all tools</Button></p>
+    </article>
+  </div>
+</BaseLayout>

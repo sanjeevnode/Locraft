@@ -1,0 +1,36 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ToolGrid from '@/components/home/ToolGrid';
+import { Badge } from '@/components/ui/Badge';
+import { CATEGORIES, tileUrl, toolsIn, type CategoryInfo } from '@/tools/registry';
+import { readyFirst } from '@/tools/search';
+
+export function getStaticPaths() {
+  return CATEGORIES.map((category) => ({ params: { slug: category.slug }, props: { category } }));
+}
+const { category } = Astro.props as { category: CategoryInfo };
+const tools = toolsIn(category.id);
+const groups = [...new Set(tools.map((t) => t.group))];
+const ready = tools.filter((t) => t.status === 'available').length;
+---
+<BaseLayout title={category.title} description={`${category.description} ${tools.length} free tools that run on your device.`} active="tools">
+  <div class="container">
+    <header class="page-head">
+      <img src={tileUrl(category.tile)} alt="" width="88" height="88" />
+      <div>
+        <p class="crumb"><a href="/#tools">All tools</a> / {category.name}</p>
+        <div class="title-row">
+          <h1 class="h-page">{category.title}</h1>
+          <Badge tone="brand" dot>{tools.length} tools · {ready} ready now</Badge>
+        </div>
+      </div>
+      <p class="lead">{category.description}</p>
+    </header>
+    {groups.map((g) => (
+      <section class="section" aria-label={g}>
+        {groups.length > 1 && <h2 class="h-section" style="margin-bottom: var(--space-4)">{g}</h2>}
+        <ToolGrid client:visible slugs={readyFirst(tools.filter((t) => t.group === g)).map((t) => t.slug)} />
+      </section>
+    ))}
+  </div>
+</BaseLayout>

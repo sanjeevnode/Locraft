@@ -1,0 +1,206 @@
+// End-to-end checks in a real browser: build output served locally, real files in, real files out.
+// Run with `npm run build && npm run test:e2e`. First time on a new machine: `npx playwright install chromium`.
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
+import { chromium } from 'playwright';
+import { PDFDocument } from 'pdf-lib';
+
+const PORT = 4329;
+let BASE = `http://localhost:${PORT}`;
+const ART = new URL('./artifacts/', import.meta.url).pathname;
+mkdirSync(ART, { recursive: true });
+
+// ---------- fixtures ----------
+function crc32(buf) {
+  let c, crc = 0xffffffff;
+  for (let n = 0; n < buf.length; n++) {
+    c = (crc ^ buf[n]) & 0xff;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    crc = (crc >>> 8) ^ c;
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function chunk(type, data) {
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+  const td = Buffer.concat([Buffer.from(type), data]);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td));
+  return Buffer.concat([len, td, crc]);
+}
+/** A real RGBA PNG with a gradient, so encoders have something to work on. */
+function makePng(w, h) {
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    raw[y * (w * 4 + 1)] = 0;
+    for (let x = 0; x < w; x++) {
+      const i = y * (w * 4 + 1) + 1 + x * 4;
+      raw[i] = (x * 255) / w; raw[i + 1] = (y * 255) / h; raw[i + 2] = 160; raw[i + 3] = 255;
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+const pngSize = (buf) => ({ width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) });
+async function makePdf(pages) {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < pages; i++) doc.addPage([300, 400]).drawText(`Page ${i + 1}`, { x: 40, y: 340, size: 24 });
+  return Buffer.from(await doc.save());
+}
+
+// ---------- tiny test runner ----------
+const results = [];
+async function test(name, fn) {
+  try { await fn(); results.push([true, name]); console.log(`  ✓ ${name}`); }
+  catch (e) { results.push([false, name]); console.log(`  ✗ ${name}\n    ${e.message}`); }
+}
+function assert(cond, msg) { if (!cond) throw new Error(msg); }
+
+async function uploadAndRun(page, slug, files, buttonName) {
+  await page.goto(`${BASE}/tools/${slug}`);
+  await page.locator('[data-testid="file-input"]').setInputFiles(files);
+  await page.getByRole('button', { name: buttonName }).first().click();
+}
+async function download(page, trigger) {
+  const [dl] = await Promise.all([page.waitForEvent('download'), trigger()]);
+  const path = `${ART}${dl.suggestedFilename()}`;
+  await dl.saveAs(path);
+  return { name: dl.suggestedFilename(), bytes: readFileSync(path) };
+}
+
+// ---------- run ----------
+// Astro's preview server runs in the background; reuse one that is already running.
+const server = spawn('npx', ['astro', 'preview', '--port', String(PORT)], { stdio: 'pipe' });
+await new Promise((resolve, reject) => {
+  const t = setTimeout(() => reject(new Error('preview server did not start')), 30000);
+  const onData = (d) => {
+    const m = /http:\/\/localhost:(\d+)/.exec(String(d));
+    if (m) { BASE = `http://localhost:${m[1]}`; clearTimeout(t); resolve(); }
+  };
+  server.stdout.on('data', onData);
+  server.stderr.on('data', onData);
+});
+
+const browser = await chromium.launch();
+const context = await browser.newContext({ acceptDownloads: true });
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+const png = { name: 'photo.png', mimeType: 'image/png', buffer: makePng(400, 300) };
+const png2 = { name: 'second.png', mimeType: 'image/png', buffer: makePng(200, 100) };
+
+console.log('Locraft end-to-end checks');
+
+await test('home lists all tools and search finds PDF Merger', async () => {
+  await page.goto(BASE);
+  assert((await page.title()).includes('Locraft'), 'title');
+  await page.locator('#tools-q').fill('merge pdf');
+  await page.getByRole('link', { name: 'PDF Merger' }).first().waitFor({ timeout: 5000 });
+});
+
+await test('theme toggle switches between dark and light', async () => {
+  await page.goto(BASE);
+  const before = await page.evaluate(() => document.documentElement.dataset.theme);
+  await page.locator('.theme-toggle').click();
+  const after = await page.evaluate(() => document.documentElement.dataset.theme);
+  assert(before && after && before !== after, `theme ${before} → ${after}`);
+});
+
+await test('PNG to JPG converts a real image', async () => {
+  await uploadAndRun(page, 'png-to-jpg', [png], /Convert 1 file/);
+  await page.locator('[data-status="done"]').waitFor({ timeout: 15000 });
+  const out = await download(page, () => page.locator('.lc-file').getByRole('button', { name: 'Download' }).click());
+  assert(out.name === 'photo.jpg', `name ${out.name}`);
+  assert(out.bytes[0] === 0xff && out.bytes[1] === 0xd8, 'JPEG signature');
+});
+
+await test('batch conversion downloads one ZIP', async () => {
+  await uploadAndRun(page, 'png-to-webp', [png, png2], /Convert 2 files/);
+  await page.locator('[data-status="done"]').nth(1).waitFor({ timeout: 15000 });
+  const out = await download(page, () => page.getByRole('button', { name: 'Download all (ZIP)' }).first().click());
+  assert(out.bytes[0] === 0x50 && out.bytes[1] === 0x4b, 'ZIP signature');
+});
+
+await test('Image Resizer halves the size', async () => {
+  await uploadAndRun(page, 'image-resizer', [png], /Resize 1 image/);
+  await page.locator('[data-status="done"]').waitFor({ timeout: 15000 });
+  const out = await download(page, () => page.locator('.lc-file').getByRole('button', { name: 'Download' }).click());
+  const { width, height } = pngSize(out.bytes);
+  assert(width === 200 && height === 150, `size ${width}×${height}`);
+});
+
+await test('Image Rotator turns the image 90°', async () => {
+  await uploadAndRun(page, 'image-rotator', [png], /Rotate 1 image/);
+  await page.locator('[data-status="done"]').waitFor({ timeout: 15000 });
+  const out = await download(page, () => page.locator('.lc-file').getByRole('button', { name: 'Download' }).click());
+  const { width, height } = pngSize(out.bytes);
+  assert(width === 300 && height === 400, `size ${width}×${height}`);
+});
+
+await test('Image Compressor makes a smaller JPG', async () => {
+  await uploadAndRun(page, 'image-compressor', [png], /Compress 1 image/);
+  await page.locator('[data-status="done"]').waitFor({ timeout: 15000 });
+  const out = await download(page, () => page.locator('.lc-file').getByRole('button', { name: 'Download' }).click());
+  assert(out.bytes[0] === 0xff && out.bytes.length < png.buffer.length, `size ${out.bytes.length} vs ${png.buffer.length}`);
+});
+
+await test('PDF Merger joins pages in order', async () => {
+  const a = { name: 'a.pdf', mimeType: 'application/pdf', buffer: await makePdf(1) };
+  const b = { name: 'b.pdf', mimeType: 'application/pdf', buffer: await makePdf(2) };
+  await uploadAndRun(page, 'pdf-merger', [a, b], /Merge 2 PDFs/);
+  await page.getByText('merged.pdf is ready').waitFor({ timeout: 15000 });
+  const out = await download(page, () => page.locator('.lc-alert').getByRole('button', { name: 'Download' }).click());
+  const merged = await PDFDocument.load(out.bytes);
+  assert(merged.getPageCount() === 3, `pages ${merged.getPageCount()}`);
+});
+
+await test('Image to PDF makes one page per image', async () => {
+  await uploadAndRun(page, 'image-to-pdf', [png, png2], /Create PDF from 2 images/);
+  await page.getByText('images.pdf is ready').waitFor({ timeout: 15000 });
+  const out = await download(page, () => page.locator('.lc-alert').getByRole('button', { name: 'Download' }).click());
+  const pdf = await PDFDocument.load(out.bytes);
+  assert(pdf.getPageCount() === 2, `pages ${pdf.getPageCount()}`);
+});
+
+await test('a damaged file shows a clear error', async () => {
+  const bad = { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not an image') };
+  await uploadAndRun(page, 'png-to-jpg', [bad], /Convert 1 file/);
+  await page.locator('[data-status="error"]').waitFor({ timeout: 15000 });
+  assert(await page.getByText('could not be opened as an image').isVisible(), 'error message');
+});
+
+await test('coming-soon tools explain themselves', async () => {
+  await page.goto(`${BASE}/tools/heic-to-jpg`);
+  assert(await page.getByRole('heading', { name: 'HEIC to JPG is coming soon' }).isVisible(), 'heading');
+});
+
+await test('pages send no requests to other sites', async () => {
+  const foreign = [];
+  const p2 = await context.newPage();
+  p2.on('request', (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) foreign.push(r.url()); });
+  for (const path of ['/', '/tools/png-to-jpg', '/tools/pdf-merger', '/category/image', '/about']) await p2.goto(BASE + path, { waitUntil: 'networkidle' });
+  await p2.close();
+  assert(foreign.length === 0, `foreign requests: ${foreign.join(', ')}`);
+});
+
+await test('phone layout has no sideways scrolling', async () => {
+  const phone = await browser.newPage({ viewport: { width: 375, height: 800 }, deviceScaleFactor: 1 });
+  for (const path of ['/', '/tools/png-to-jpg', '/category/pdf', '/about']) {
+    await phone.goto(BASE + path);
+    const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert(overflow <= 0, `${path} overflows by ${overflow}px`);
+  }
+  await phone.close();
+});
+
+await test('no script errors on any visited page', async () => {
+  assert(errors.length === 0, errors.join(' | '));
+});
+
+await browser.close();
+server.kill();
+spawnSync('npx', ['astro', 'preview', 'stop'], { stdio: 'ignore' });
+const failed = results.filter(([ok]) => !ok).length;
+console.log(`\n${results.length - failed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
