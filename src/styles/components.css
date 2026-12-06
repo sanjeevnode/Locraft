@@ -187,7 +187,13 @@ body { margin: 0; background: var(--surface-100); color: var(--ink); font-family
 .lc-progress { height: 4px; margin-top: var(--space-1); border-radius: var(--radius-full); background: var(--surface-300); overflow: hidden; }
 .lc-progress__bar { height: 100%; border-radius: inherit; background: var(--mark); transition: width 320ms cubic-bezier(.2, .8, .2, 1); }
 .lc-file--error { border-color: var(--danger); }
-@media (max-width: 639px) { .lc-file .lc-btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .lc-file .lc-btn--sm { width: var(--control-md); height: var(--control-md); padding: 0; } }
+/* Phones: file-row actions become plain icons, matching the remove button (still 44px and labelled) */
+@media (max-width: 639px) {
+  .lc-file .lc-btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .lc-file .lc-btn--sm { width: var(--control-md); height: var(--control-md); padding: 0; border-color: transparent; background: transparent; color: var(--ink-muted); }
+  .lc-file .lc-btn--sm:hover:not([disabled]) { background: var(--surface-300); color: var(--ink); }
+  .lc-file .lc-btn--sm .lc-icon { width: 20px; height: 20px; }
+}
 
 /* Alert */
 .lc-alert {
