@@ -32,10 +32,11 @@ export function FileItem({ name, size, format = 'FILE', status = 'queued', progr
           <span className="lc-file__name-tail">{splitFileName(name).tail}</span>
         </span>
         <div className="lc-file__meta">
-          <span>{size}</span>
+          {status === 'done' && result
+            ? <><span className="lc-file__before">{size} →</span><span>{result}</span></>
+            : <span>{size}</span>}
           {status === 'queued' ? <span>· Waiting</span> : null}
-          {status === 'processing' ? <span>· Processing {pct}%</span> : null}
-          {status === 'done' && result ? <span>→ {result}</span> : null}
+          {status === 'processing' ? <span>· <span className="lc-file__word">Processing </span>{pct}%</span> : null}
           {status === 'done' && saved ? <span className="lc-file__saved">{saved}</span> : null}
           {status === 'done' ? <Badge tone="success" icon="check">Done</Badge> : null}
           {status === 'error' ? <Badge tone="danger" icon="x">Failed</Badge> : null}

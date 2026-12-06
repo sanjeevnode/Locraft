@@ -202,6 +202,25 @@ await test('long file names shorten in the middle and keep the extension', async
   assert(info.lines === 1, `name wraps onto ${info.lines} lines`);
 });
 
+await test('phone file rows stay two lines next to a square tile', async () => {
+  const phone = await browser.newPage({ viewport: { width: 375, height: 800 }, deviceScaleFactor: 1 });
+  await phone.goto(`${BASE}/tools/png-to-jpg`);
+  await phone.locator('[data-testid="file-input"]').setInputFiles([{ ...png, name: 'IMG_20261206_143512_1234.png' }]);
+  await phone.getByRole('button', { name: /Convert 1 file/ }).first().click();
+  await phone.locator('[data-status="done"]').waitFor({ timeout: 15000 });
+  const m = await phone.locator('.lc-file').first().evaluate((row) => {
+    const tile = row.querySelector('.lc-file__fmt').getBoundingClientRect();
+    const meta = row.querySelector('.lc-file__meta').getBoundingClientRect();
+    const text = row.querySelector('.lc-file__main').getBoundingClientRect();
+    return { tw: tile.width, th: tile.height, meta: meta.height, text: text.height, label: row.querySelector('.lc-file__meta').textContent };
+  });
+  await phone.close();
+  assert(m.tw === m.th, `tile ${m.tw}×${m.th} is not square`);
+  assert(m.meta <= 22, `details wrap (${m.meta}px tall)`);
+  assert(Math.abs(m.text - m.th) <= 8, `text ${m.text}px vs tile ${m.th}px`);
+  assert(/Done/.test(m.label), 'status word still available to screen readers');
+});
+
 await test('phone layout has no sideways scrolling', async () => {
   const phone = await browser.newPage({ viewport: { width: 375, height: 800 }, deviceScaleFactor: 1 });
   for (const path of ['/', '/tools/png-to-jpg', '/category/pdf', '/about']) {

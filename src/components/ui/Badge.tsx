@@ -16,7 +16,7 @@ export function Badge({ tone = 'neutral', mono, dot, icon, className, children }
     <span className={cls}>
       {dot ? <span className="lc-badge__dot" aria-hidden="true" /> : null}
       {renderIcon(icon, 14)}
-      {children}
+      {children != null ? <span className="lc-badge__label">{children}</span> : null}
     </span>
   );
 }
