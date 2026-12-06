@@ -163,6 +163,28 @@ await test('Image to PDF makes one page per image', async () => {
   assert(pdf.getPageCount() === 2, `pages ${pdf.getPageCount()}`);
 });
 
+const FIX = new URL('./fixtures/', import.meta.url).pathname;
+await test('HEIC to JPG converts an iPhone-style photo', async () => {
+  await uploadAndRun(page, 'heic-to-jpg', [`${FIX}sample.heic`], /Convert 1 file/);
+  await page.locator('[data-status="done"]').waitFor({ timeout: 30000 });
+  const out = await download(page, () => page.locator('.lc-file').getByRole('button', { name: 'Download' }).click());
+  assert(out.name === 'sample.jpg' && out.bytes[0] === 0xff && out.bytes[1] === 0xd8, `${out.name}`);
+});
+
+await test('TIFF to PNG converts and keeps the size', async () => {
+  await uploadAndRun(page, 'tiff-to-png', [`${FIX}sample.tiff`], /Convert 1 file/);
+  await page.locator('[data-status="done"]').waitFor({ timeout: 15000 });
+  const out = await download(page, () => page.locator('.lc-file').getByRole('button', { name: 'Download' }).click());
+  const { width, height } = pngSize(out.bytes);
+  assert(width === 320 && height === 240, `size ${width}×${height}`);
+});
+
+await test('Hash Generator works with the security policy on', async () => {
+  await page.goto(`${BASE}/tools/hash-generator`);
+  await page.locator('.text-panels textarea').first().fill('abc');
+  await page.getByText('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad').waitFor({ timeout: 10000 });
+});
+
 await test('a damaged file shows a clear error', async () => {
   const bad = { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not an image') };
   await uploadAndRun(page, 'png-to-jpg', [bad], /Convert 1 file/);
@@ -215,8 +237,8 @@ await test('UUID Generator makes valid UUIDs and downloads them', async () => {
 });
 
 await test('coming-soon tools explain themselves', async () => {
-  await page.goto(`${BASE}/tools/heic-to-jpg`);
-  assert(await page.getByRole('heading', { name: 'HEIC to JPG is coming soon' }).isVisible(), 'heading');
+  await page.goto(`${BASE}/tools/pdf-compressor`);
+  assert(await page.getByRole('heading', { name: 'PDF Compressor is coming soon' }).isVisible(), 'heading');
 });
 
 await test('pages send no requests to other sites', async () => {

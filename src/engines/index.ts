@@ -41,6 +41,8 @@ const ACCEPT = {
   GIF: { types: 'image/gif,.gif', label: 'GIF' },
   ICO: { types: 'image/x-icon,image/vnd.microsoft.icon,.ico', label: 'ICO' },
   SVG: { types: 'image/svg+xml,.svg', label: 'SVG' },
+  HEIC: { types: 'image/heic,image/heif,.heic,.heif', label: 'HEIC · HEIF' },
+  TIFF: { types: 'image/tiff,.tif,.tiff', label: 'TIFF · TIF' },
   IMAGES: { types: 'image/jpeg,image/png,image/webp,image/avif,image/bmp,image/gif,.jpg,.jpeg,.png,.webp,.avif,.bmp,.gif', label: 'JPG · PNG · WebP · AVIF · BMP · GIF' },
   PDF: { types: 'application/pdf,.pdf', label: 'PDF' },
 } as const;
@@ -48,6 +50,26 @@ const ACCEPT = {
 const quality = (def: number, when?: (o: Options) => boolean): OptionSpec =>
   ({ kind: 'range', id: 'quality', label: 'Quality', min: 40, max: 100, step: 1, default: def, suffix: '%', when });
 const svgScale: OptionSpec = { kind: 'segmented', id: 'scale', label: 'Size', default: '2', choices: [{ value: '1', label: '1×' }, { value: '2', label: '2×' }, { value: '4', label: '4×' }] };
+
+/** Conversions that need a dedicated decoder (HEIC, TIFF). */
+function convertWith(from: 'HEIC' | 'TIFF', to: OutputType): EachEngine {
+  const lossy = to !== 'image/png';
+  return {
+    mode: 'each',
+    accept: ACCEPT[from].types,
+    acceptLabel: ACCEPT[from].label,
+    options: lossy ? [quality(90)] : [],
+    action: (n) => `Convert ${plural(n, 'file')}`,
+    run: async (file, o, progress) => {
+      const { convertHeic, convertTiff } = await import('./formats');
+      const { outputName } = await image();
+      progress(0.2);
+      const q = lossy ? Number(o.quality) / 100 : undefined;
+      const blob = from === 'HEIC' ? await convertHeic(file, to, q) : await convertTiff(file, to, q);
+      return { blob, name: outputName(file, to) };
+    },
+  };
+}
 
 function convert(from: keyof typeof ACCEPT, to: OutputType): EachEngine {
   const lossy = to !== 'image/png';
@@ -102,6 +124,10 @@ export const ENGINES: Record<string, () => Engine> = {
   'ico-to-png': () => convert('ICO', 'image/png'),
   'svg-to-png': () => convert('SVG', 'image/png'),
   'svg-to-jpg': () => convert('SVG', 'image/jpeg'),
+  'heic-to-jpg': () => convertWith('HEIC', 'image/jpeg'),
+  'heic-to-png': () => convertWith('HEIC', 'image/png'),
+  'tiff-to-jpg': () => convertWith('TIFF', 'image/jpeg'),
+  'tiff-to-png': () => convertWith('TIFF', 'image/png'),
 
   'image-compressor': () => ({
     mode: 'each',

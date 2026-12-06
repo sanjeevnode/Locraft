@@ -52,6 +52,7 @@ export type Runner = 'file' | 'text' | 'inspect';
 const FILE_TOOLS = [
   'jpg-to-png', 'png-to-jpg', 'jpg-to-webp', 'png-to-webp', 'webp-to-jpg', 'webp-to-png', 'avif-to-jpg', 'avif-to-png',
   'bmp-to-jpg', 'bmp-to-png', 'svg-to-png', 'svg-to-jpg', 'gif-to-png', 'ico-to-png',
+  'heic-to-jpg', 'heic-to-png', 'tiff-to-jpg', 'tiff-to-png',
   'image-resizer', 'image-compressor', 'image-rotator', 'image-flipper', 'image-grayscale-converter',
   'image-to-pdf', 'pdf-merger',
 ];
@@ -280,4 +281,4 @@ export const toolUrl = (tool: Pick<Tool, 'slug'>) => `/tools/${tool.slug}`;
 export const categoryUrl = (c: Pick<CategoryInfo, 'slug'>) => `/category/${c.slug}`;
 
 /** Popular tools shown first on the home page. */
-export const POPULAR = ['pdf-merger', 'image-compressor', 'jpg-to-png', 'image-to-pdf', 'png-to-jpg', 'image-resizer', 'webp-to-jpg', 'avif-to-jpg'];
+export const POPULAR = ['heic-to-jpg', 'pdf-merger', 'image-compressor', 'jpg-to-png', 'image-to-pdf', 'json-formatter', 'image-resizer', 'word-counter'];
