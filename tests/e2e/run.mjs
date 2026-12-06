@@ -92,7 +92,8 @@ const context = await browser.newContext({ acceptDownloads: true });
 const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+// The 404 page is served with a 404 status on purpose; the browser logs that, and it is not a script error.
+page.on('console', (m) => { if (m.type() === 'error' && !(page.url().includes('no-such-tool') && /status of 404/.test(m.text()))) errors.push(m.text()); });
 const png = { name: 'photo.png', mimeType: 'image/png', buffer: makePng(400, 300) };
 const png2 = { name: 'second.png', mimeType: 'image/png', buffer: makePng(200, 100) };
 
@@ -428,7 +429,7 @@ await test('phone file rows stay two lines next to a square tile', async () => {
 
 await test('phone layout has no sideways scrolling', async () => {
   const phone = await browser.newPage({ viewport: { width: 375, height: 800 }, deviceScaleFactor: 1 });
-  for (const path of ['/', '/tools/png-to-jpg', '/tools/json-formatter', '/tools/color-converter', '/category/pdf', '/about', '/tools/pdf-editor', '/tools/image-cropper', '/tools/text-comparison-tool', '/tools/pdf-form-filler']) {
+  for (const path of ['/', '/tools/png-to-jpg', '/tools/json-formatter', '/tools/color-converter', '/category/pdf', '/about', '/tools/pdf-editor', '/tools/image-cropper', '/tools/text-comparison-tool', '/tools/pdf-form-filler', '/no-such-tool']) {
     await phone.goto(BASE + path);
     const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert(overflow <= 0, `${path} overflows by ${overflow}px`);

@@ -4,10 +4,18 @@ import { Button } from '@/components/ui/Button';
 ---
 <BaseLayout title="Page not found">
   <div class="container">
-    <article class="prose">
+    <article class="prose notfound">
+      <figure class="notfound__figure">
+        <div data-figure-stage></div>
+        <figcaption class="notfound__read" data-figure-read aria-hidden="true"></figcaption>
+      </figure>
       <h1 class="h-page">This page doesn't exist</h1>
       <p class="lead">The tool you're looking for may have moved. Try searching for it instead.</p>
       <p style="margin-top: var(--space-6)"><Button variant="primary" href="/#tools" icon="search">Browse all tools</Button></p>
     </article>
   </div>
+  <!-- An empty filing drawer that answers the pointer: Hairline (MIT), served from this site. -->
+  <script is:inline src="/figures/hairline-kernel.js"></script>
+  <script is:inline src="/figures/mount.js"></script>
+  <script is:inline src="/figures/drawer.js"></script>
 </BaseLayout>

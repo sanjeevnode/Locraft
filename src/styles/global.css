@@ -356,3 +356,13 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 /* Searching from the hero: results take the place of the popular tools */
 .is-searching .home-popular { display: none; }
 .header-spacer { flex: 1; }
+
+/* 404: the empty-drawer figure, drawn in the site's own colours */
+/* The drawing sits in the middle of a 400 × 320 plate: shift it so its left edge lines up with the heading. */
+.notfound__figure { width: min(360px, 100%); margin: calc(var(--space-2) * -1) 0 var(--space-2); }
+.notfound__figure [data-figure-stage] { transform: translateX(-21%); margin: -14% 0 -12%; }
+.notfound__figure [data-figure-stage] {
+  --hairline-plate: var(--surface-100); --hairline-hi: var(--accent-ink); --hairline-edge: var(--ink-muted);
+  --hairline-mid: var(--line-strong); --hairline-lo: var(--line);
+}
+.notfound__read { min-height: 16px; font: 500 12px/16px var(--font-mono); color: var(--ink-muted); font-variant-numeric: tabular-nums; }

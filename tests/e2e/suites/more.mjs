@@ -124,4 +124,15 @@ export default async function moreSuite(t) {
     const sql = await outputText();
     assert(sql.includes('\nFROM\n') && sql.includes('ORDER BY'), sql);
   });
+
+  await test('404 page shows the empty drawer, and a folder answers the pointer', async () => {
+    await page.goto(`${base}/no-such-tool`);
+    const stage = page.locator('[data-figure-stage][data-hairline="drawer"] svg');
+    await stage.locator('path').first().waitFor();
+    assert((await page.locator('[data-figure-read]').textContent()) === '', 'quiet at rest');
+    const box = await page.locator('[data-figure-stage]').boundingBox();
+    await page.mouse.move(box.x + (box.width * 211) / 400, box.y + (box.height * 148) / 320);
+    await page.waitForFunction(() => document.querySelector('[data-figure-read]')?.textContent === 'folder 3 · 0');
+    assert(await page.locator('[data-figure-stage] .hi').count() >= 1, 'the lifted folder is the bright mark');
+  });
 }
