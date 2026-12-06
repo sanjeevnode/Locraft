@@ -108,7 +108,9 @@ Other scripts:
 ## Deploying to Vercel
 
 1. In Vercel, choose **Add New → Project** and import `sanjeevnode/locraft`. The Astro framework is detected automatically.
-2. Under **Settings → Environment Variables**, set `SITE_URL` to the real address (for example `https://locraft.vercel.app` or a custom domain). The sitemap, canonical links and link previews use it.
+2. Under **Settings → Environment Variables**, set `SITE_URL` to the real address, with `https://` and no trailing slash (for example `https://locraft.app`). The sitemap, canonical links and link previews use it. It is the only variable the site needs today.
+   - `vercel.json` sets the build command to `npm run build`, which also copies the pdf.js, OCR and archive engine files into `public/vendor`. Do not change it to `astro build`.
+   - Node 22.23.4 or newer is needed (set in `package.json`).
 3. Vercel deploys a preview for every branch. Merging to the production branch (usually `main`) updates the live site.
 
 ## Roadmap
