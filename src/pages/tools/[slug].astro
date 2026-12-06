@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { RUNNER, TOOLS, categoryById, categoryUrl, tileUrl, toolsIn, type Tool } from '@/tools/registry';
 import { readyFirst } from '@/tools/search';
+import { nextSteps } from '@/tools/recommend';
 import { SITE } from '@/lib/site';
 
 export function getStaticPaths() {
@@ -17,7 +18,8 @@ const { tool } = Astro.props as { tool: Tool };
 const category = categoryById.get(tool.category)!;
 const ready = tool.status === 'available';
 const runner = RUNNER[tool.slug];
-const related = readyFirst(toolsIn(tool.category).filter((t) => t.slug !== tool.slug)).slice(0, 4).map((t) => t.slug);
+const next = nextSteps(tool, 4).map((t) => t.slug);
+const related = readyFirst(toolsIn(tool.category).filter((t) => t.slug !== tool.slug && !next.includes(t.slug))).slice(0, 4).map((t) => t.slug);
 // Lower-case a title for use mid-sentence, keeping acronyms like PDF.
 const lowerTitle = (t: string) => t.split(' ').map((w) => (/^[A-Z]{2,}$/.test(w) ? w : w.toLowerCase())).join(' ');
 const metaDescription = `${tool.description}. Free, private and fast: ${tool.name} runs in your browser, so your files never leave your device.`;
@@ -75,8 +77,15 @@ const metaDescription = `${tool.description}. Free, private and fast: ${tool.nam
       </section>
     )}
 
+    {next.length > 0 && (
+      <section class="section" aria-labelledby="next" style="margin-top: var(--space-8)">
+        <div class="section-head"><h2 class="h-section" id="next">Often used next</h2></div>
+        <ToolGrid client:visible slugs={next} />
+      </section>
+    )}
+
     {related.length > 0 && (
-      <section class="section" aria-labelledby="related" style="margin-top: var(--space-8)">
+      <section class="section" aria-labelledby="related" style="margin-top: var(--space-6)">
         <div class="section-head"><h2 class="h-section" id="related">More {lowerTitle(category.title)}</h2><a href={categoryUrl(category)}>See all</a></div>
         <ToolGrid client:visible slugs={related} />
       </section>

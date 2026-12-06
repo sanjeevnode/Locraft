@@ -3,11 +3,13 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/tool/Field';
 import { ResultPreview } from '@/components/tool/ResultPreview';
+import { ContinueWith } from '@/components/tool/ContinueWith';
 import { col, num, sel, seg, tog, rng, type OptionSpec, type Options, defaultOptions } from '@/engines/kit';
 import { ACCEPT } from '@/engines/kit';
 import { messageFor } from '@/engines/errors';
 import { downloadBlob } from '@/lib/download';
 import { recordUse } from '@/lib/history';
+import { useHandoff } from '@/lib/handoff';
 import { baseName, formatBytes } from '@/lib/format';
 import { CanvasView, ErrorNote, SingleFile, Studio, useImageCanvas } from './shared';
 
@@ -181,6 +183,7 @@ export default function CropStudio({ slug, name }: { slug: string; name: string 
   const mode = slug as Mode;
   const specs = OPTIONS[mode];
   const [file, setFile] = useState<File | null>(null);
+  useHandoff((files) => setFile(files[0] ?? null));
   const [turns, setTurns] = useState(0);
   const { canvas, error, loading } = useImageCanvas(file, turns);
   const [options, setOptions] = useState<Options>(() => defaultOptions({ options: specs }));
@@ -286,6 +289,7 @@ export default function CropStudio({ slug, name }: { slug: string; name: string 
               <div className="preview__actions"><Button size="sm" variant="secondary" icon="download" onClick={() => downloadBlob(r.blob, r.name)}>{r.name} · {formatBytes(r.blob.size)}</Button></div>
             </div>
           ))}
+          <ContinueWith slug={slug} results={results} />
         </div>
       ) : null}
     </div>

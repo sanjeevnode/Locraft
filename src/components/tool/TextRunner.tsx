@@ -7,10 +7,12 @@ import { defaultOptions, type Options } from '@/engines/kit';
 import { textEngineFor, type TextEngine, type TextResult } from '@/engines/text';
 import { downloadBlob } from '@/lib/download';
 import { recordUse, repeatOptions } from '@/lib/history';
+import { useHandoff } from '@/lib/handoff';
 import { formatBytes } from '@/lib/format';
 import { Field } from './Field';
 import { JsonTree } from './JsonTree';
 import { ResultPreview } from './ResultPreview';
+import { ContinueWith } from './ContinueWith';
 
 async function copy(text: string) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
@@ -60,6 +62,8 @@ export default function TextRunner({ slug, name }: { slug: string; name: string 
   const seq = useRef(0);
   const recorded = useRef(false);
   useEffect(() => { const o = repeatOptions(); if (o) setOptions((cur) => ({ ...cur, ...o })); }, []);
+  // Opened with a file from the home page or another tool: its text becomes the input.
+  useHandoff((files) => { files[0]?.text().then(setInput).catch(() => {}); });
   const outputId = useId();
 
   useEffect(() => {
@@ -146,6 +150,7 @@ export default function TextRunner({ slug, name }: { slug: string; name: string 
           ) : null}
           {result.tree !== undefined ? <JsonTree value={result.tree} /> : null}
           {result.output !== undefined ? <textarea className="textarea textarea--mono" readOnly value={result.output} aria-labelledby={outputId} spellCheck={false} /> : null}
+          {result.file ? <ContinueWith slug={slug} results={[result.file]} /> : result.output ? <ContinueWith slug={slug} results={[{ blob: new Blob([result.output], { type: 'text/plain' }), name: result.outputName ?? 'result.txt' }]} /> : null}
           {!hasResult ? <p className="panel__empty"><Icon name="sparkle" size={16} />{engine.input === 'none' ? 'Press Generate.' : pair ? 'Paste both texts. The differences appear here.' : 'The result appears here as you type.'}</p> : null}
         </section>
       </div>

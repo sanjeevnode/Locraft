@@ -3,6 +3,8 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import ToolBrowser from '@/components/home/ToolBrowser';
 import ToolGrid from '@/components/home/ToolGrid';
 import RecentTools from '@/components/home/RecentTools';
+import FileFinder from '@/components/home/FileFinder';
+import ForYou from '@/components/home/ForYou';
 import { SearchField } from '@/components/ui/SearchField';
 import { CATEGORIES, POPULAR, TOOLS, categoryUrl, tileUrl, toolsIn } from '@/tools/registry';
 ---
@@ -17,6 +19,7 @@ import { CATEGORIES, POPULAR, TOOLS, categoryUrl, tileUrl, toolsIn } from '@/too
           <SearchField size="lg" name="q" id="hero-q" shortcut="/" label="Search tools" placeholder='Try "heic" or "merge pdf"' />
         </form>
         <RecentTools client:load />
+        <FileFinder client:load />
       </div>
       <nav class="cat-cards" aria-label="Categories">
         {CATEGORIES.map((c) => (
@@ -28,6 +31,8 @@ import { CATEGORIES, POPULAR, TOOLS, categoryUrl, tileUrl, toolsIn } from '@/too
       </nav>
     </section>
 
+    <div id="finder-slot"></div>
+
     <section class="section home-popular" aria-labelledby="popular">
       <div class="section-head">
         <h2 class="h-section" id="popular">Popular tools</h2>
@@ -35,6 +40,8 @@ import { CATEGORIES, POPULAR, TOOLS, categoryUrl, tileUrl, toolsIn } from '@/too
       </div>
       <ToolGrid client:visible slugs={POPULAR} />
     </section>
+
+    <div class="home-popular"><ForYou client:idle /></div>
 
     <section class="section" id="tools" aria-labelledby="all-tools">
       <div class="section-head">

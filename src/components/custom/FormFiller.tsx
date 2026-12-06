@@ -6,11 +6,14 @@ import { messageFor } from '@/engines/errors';
 import type { FormFieldInfo } from '@/engines/pdfedit';
 import { downloadBlob } from '@/lib/download';
 import { recordUse } from '@/lib/history';
+import { useHandoff } from '@/lib/handoff';
 import { baseName, formatBytes } from '@/lib/format';
 import { SingleFile, Studio } from './shared';
+import { ContinueWith } from '@/components/tool/ContinueWith';
 
 export default function FormFiller({ slug, name }: { slug: string; name: string }) {
   const [file, setFile] = useState<File | null>(null);
+  useHandoff((files) => setFile(files[0] ?? null));
   const [fields, setFields] = useState<FormFieldInfo[] | null>(null);
   const [values, setValues] = useState<Record<string, string | boolean>>({});
   const [flatten, setFlatten] = useState(false);
@@ -84,6 +87,7 @@ export default function FormFiller({ slug, name }: { slug: string; name: string 
         </form>
       ) : null}
       {result ? <Alert tone="success" title={`${outName} is ready`} action={<Button size="sm" variant="secondary" icon="download" onClick={() => downloadBlob(result, outName)}>Download</Button>}>{formatBytes(result.size)} · filled in on this device.</Alert> : null}
+      {result ? <ContinueWith slug={slug} results={[{ blob: result, name: outName }]} /> : null}
     </div>
   );
 

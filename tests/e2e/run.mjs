@@ -113,15 +113,23 @@ await test('home lists all tools and search finds PDF Merger', async () => {
   await page.getByRole('link', { name: 'PDF Merger' }).first().waitFor({ timeout: 5000 });
   // The results replace the popular tools while searching.
   await page.waitForFunction(() => document.body.classList.contains('is-searching'));
-  assert(!(await page.locator('.home-popular').isVisible()), 'popular tools hidden while searching');
+  assert(!(await page.locator('section.home-popular').isVisible()), 'popular tools hidden while searching');
 });
 
-await test('theme toggle switches between dark and light', async () => {
+await test('theme is light by default, with Dark and System in the menu', async () => {
   await page.goto(BASE);
-  const before = await page.evaluate(() => document.documentElement.dataset.theme);
+  await page.evaluate(() => localStorage.removeItem('locraft-theme'));
+  await page.reload();
+  assert(await page.evaluate(() => document.documentElement.dataset.theme) === 'light', 'light by default');
   await page.locator('.theme-toggle').click();
-  const after = await page.evaluate(() => document.documentElement.dataset.theme);
-  assert(before && after && before !== after, `theme ${before} → ${after}`);
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+  assert(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'dark chosen');
+  await page.reload();
+  assert(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark', 'dark remembered');
+  await page.locator('.theme-toggle').click();
+  await page.getByRole('menuitemradio', { name: 'System' }).click();
+  assert(await page.evaluate(() => document.documentElement.dataset.themePref) === 'system', 'system chosen');
+  await page.evaluate(() => localStorage.removeItem('locraft-theme'));
 });
 
 await test('PNG to JPG converts a real image', async () => {
@@ -446,10 +454,11 @@ await test('phone layout has no sideways scrolling', async () => {
 
 // Milestone 3 suites live in their own files.
 const fixture = (name, mimeType = 'application/octet-stream') => ({ name, mimeType, buffer: readFileSync(`${FIX}${name}`) });
-const suiteContext = { test, assert, page, browser, base: BASE, uploadAndRun, download, png, png2, fixture, pngSize, makePdf, makePng, widths, ART };
+const pdfFile = async () => ({ name: 'report.pdf', mimeType: 'application/pdf', buffer: await makePdf(3) });
+const suiteContext = { test, assert, page, browser, base: BASE, uploadAndRun, download, png, png2, fixture, pngSize, makePdf, makePng, widths, ART, pdfFile };
 const only = process.env.SUITE;
 inSuite = true;
-for (const name of ['image', 'pdf', 'docs', 'more']) {
+for (const name of ['image', 'pdf', 'docs', 'more', 'flow']) {
   if (only && only !== name) continue;
   const path = new URL(`./suites/${name}.mjs`, import.meta.url);
   if (existsSync(path)) await (await import(path.href)).default(suiteContext);

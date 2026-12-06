@@ -2,6 +2,7 @@
 // Never the files, their names or their contents.
 import { useEffect, useState } from 'react';
 import type { Options } from '@/engines/kit';
+import { clearHandoff } from './handoff';
 
 export interface HistoryEntry { id: string; slug: string; at: number; files: number; options?: Options }
 
@@ -98,4 +99,5 @@ export async function clearAllData() {
   window.dispatchEvent(new Event(EVENT));
   try { for (const k of await caches.keys()) if (k.startsWith('locraft-')) await caches.delete(k); } catch { /* no cache storage */ }
   try { await new Promise<void>((res) => { const r = indexedDB.deleteDatabase('keyval-store'); r.onsuccess = r.onerror = r.onblocked = () => res(); }); } catch { /* none */ }
+  await clearHandoff();
 }
