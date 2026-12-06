@@ -61,7 +61,7 @@ describe('image utilities', () => {
   });
   it('recognises QR code content', () => {
     expect(describeQr('WIFI:T:WPA;S:Home Net;P:pa\\;ss;;')).toEqual(expect.arrayContaining([['Type', 'Wi-Fi network'], ['Network name', 'Home Net'], ['Password', 'pa;ss']]));
-    expect(describeQr('https://locraft.app')[1]).toEqual(['Type', 'Web link']);
+    expect(describeQr('https://locraft.sanjeevnode.in')[1]).toEqual(['Type', 'Web link']);
   });
 });
 

@@ -154,10 +154,10 @@ export default async function imageSuite(t) {
   });
 
   await test('QR Code Generator and Reader round-trip a link', async () => {
-    const qr = await QRCode.toBuffer('https://locraft.vercel.app/tools', { width: 300 });
+    const qr = await QRCode.toBuffer('https://locraft.sanjeevnode.in/tools', { width: 300 });
     await uploadAndRun(page, 'qr-code-reader', [{ name: 'qr.png', mimeType: 'image/png', buffer: qr }], /Scan 1 image/);
     await page.locator('.inspect__note').waitFor({ timeout: 15000 });
-    assert((await page.locator('.kv').textContent()).includes('https://locraft.vercel.app/tools'), 'decoded content');
+    assert((await page.locator('.kv').textContent()).includes('https://locraft.sanjeevnode.in/tools'), 'decoded content');
     await page.goto(`${base}/tools/qr-code-generator`);
     await page.locator('.text-panels textarea').first().fill('hello locraft');
     const out = await download(page, () => page.getByRole('button', { name: /Download qr-code\.png/ }).click());
