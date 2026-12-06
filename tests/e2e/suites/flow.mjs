@@ -47,7 +47,7 @@ export default async function flowSuite(t) {
     await page.locator('#for-you').waitFor({ timeout: 10000 });
   });
 
-  await test('A loading bar shows while the next page is on its way', async () => {
+  await test('While the next page loads, a bar shows and the page cannot be clicked', async () => {
     await page.goto(`${base}/about`);
     // Click a link but stop the navigation itself, to look at the page in that moment.
     const shown = await page.evaluate(() => {
@@ -55,10 +55,15 @@ export default async function flowSuite(t) {
       document.querySelector('.footer-links a[href="/privacy"]').click();
       const on = document.documentElement.classList.contains('is-navigating');
       const bar = getComputedStyle(document.querySelector('.navbar-progress')).opacity;
-      document.documentElement.classList.remove('is-navigating');
-      return { on, bar };
+      // Whatever sits under the middle of the screen is now the cover, not a link.
+      const top = Boolean(document.elementFromPoint(innerWidth / 2, innerHeight / 4)?.closest('.nav-blocker'));
+      const busy = document.documentElement.hasAttribute('aria-busy');
+      // Escape gives the page back, as when a load is stopped.
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      const after = document.documentElement.classList.contains('is-navigating');
+      return { on, bar, top, busy, after };
     });
-    assert(shown.on && shown.bar === '1', JSON.stringify(shown));
+    assert(shown.on && shown.bar === '1' && shown.top && shown.busy && !shown.after, JSON.stringify(shown));
     // A link to a section of the same page is not a page change: no bar.
     const same = await page.evaluate(() => {
       const a = document.createElement('a'); a.href = '#main'; document.body.append(a);

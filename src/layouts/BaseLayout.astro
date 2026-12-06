@@ -129,7 +129,7 @@ const tabs = [
         <div class="header-end">
           <span class="header-badge"><Badge tone="brand" dot>On-device</Badge></span>
           <div class="theme">
-            <button class="lc-icon-btn lc-icon-btn--secondary theme-toggle" type="button" aria-label="Theme" title="Theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu">
+            <button class="lc-icon-btn theme-toggle" type="button" aria-label="Theme" title="Theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu">
               <span class="icon-sun"><Icon name="sun" size={20} /></span>
               <span class="icon-moon"><Icon name="moon" size={20} /></span>
               <span class="icon-monitor"><Icon name="monitor" size={20} /></span>
@@ -182,12 +182,22 @@ const tabs = [
     )}
 
     <div class="navbar-progress" aria-hidden="true"></div>
+    <div class="nav-blocker" aria-hidden="true"><span class="nav-blocker__spin"></span></div>
     <script>
       import { prefetch } from 'astro:prefetch';
 
-      // A thin bar at the top shows that a page is on its way, from the click until it appears.
+      // From the click until the next page appears: a thin bar at the top, and a cover over the page
+      // so nothing else can be clicked meanwhile. The cover dims, with a spinner, only if the wait is long.
       const root = document.documentElement;
-      const loading = (on: boolean) => root.classList.toggle('is-navigating', on);
+      let stuck = 0;
+      const loading = (on: boolean) => {
+        root.classList.toggle('is-navigating', on);
+        root.toggleAttribute('aria-busy', on);
+        clearTimeout(stuck);
+        // If the page never changes (download, stopped load), give the page back.
+        if (on) stuck = window.setTimeout(() => loading(false), 15000);
+      };
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('is-navigating')) loading(false); });
       document.addEventListener('click', (e) => {
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         const a = (e.target as HTMLElement).closest?.('a[href]') as HTMLAnchorElement | null;
