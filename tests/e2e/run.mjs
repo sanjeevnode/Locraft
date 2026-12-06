@@ -2,7 +2,8 @@
 // Run with `npm run build && npm run test:e2e`. First time on a new machine: `npx playwright install chromium`.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
+import { deflateSync, gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
 import { PDFDocument } from 'pdf-lib';
 
@@ -250,6 +251,65 @@ await test('PDF to Text extracts the words', async () => {
   const out = await download(page, () => page.locator('.lc-file').getByRole('button', { name: 'Download' }).click());
   const text = out.bytes.toString();
   assert(text.includes('Page 1') && text.includes('Page 3'), text.slice(0, 80));
+});
+
+await test('ZIP Creator and ZIP Extractor round-trip files', async () => {
+  await uploadAndRun(page, 'zip-creator', [png, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello zip') }], /Create ZIP from 2 files/);
+  await page.getByText('files.zip is ready').waitFor({ timeout: 15000 });
+  const zip = await download(page, () => page.locator('.lc-alert').getByRole('button', { name: 'Download' }).click());
+  await uploadAndRun(page, 'zip-extractor', [{ name: 'files.zip', mimeType: 'application/zip', buffer: zip.bytes }], /Extract 1 archive/);
+  await page.locator('.result-list .lc-file').nth(1).waitFor({ timeout: 15000 });
+  const names = await page.locator('.result-list .lc-file__name').allTextContents();
+  assert(names.sort().join(',') === 'notes.txt,photo.png', names.join(','));
+});
+
+await test('TAR Extractor opens a .tar.gz', async () => {
+  await uploadAndRun(page, 'tar-extractor', [`${FIX}sample.tar.gz`], /Extract 1 archive/);
+  await page.locator('.result-list .lc-file').nth(1).waitFor({ timeout: 15000 });
+  const out = await download(page, () => page.locator('.result-list .lc-file').first().getByRole('button', { name: 'Download' }).click());
+  assert(out.bytes.toString() === 'Hello from Locraft', out.bytes.toString());
+});
+
+await test('GZIP Extractor restores the original file', async () => {
+  await uploadAndRun(page, 'gzip-extractor', [{ name: 'note.txt.gz', mimeType: 'application/gzip', buffer: gzipSync(Buffer.from('gzip works')) }], /Unpack 1 file/);
+  await page.locator('[data-status="done"]').waitFor({ timeout: 15000 });
+  const out = await download(page, () => page.locator('.lc-file').getByRole('button', { name: 'Download' }).click());
+  assert(out.name === 'note.txt' && out.bytes.toString() === 'gzip works', out.name);
+});
+
+await test('File Splitter and File Merger rebuild the exact file', async () => {
+  const big = Buffer.alloc(2.5 * 1024 * 1024);
+  for (let i = 0; i < big.length; i++) big[i] = (i * 31) % 251;
+  await page.goto(`${BASE}/tools/file-splitter`);
+  await page.locator('.runner__panel input[type="number"]').fill('1');
+  await page.locator('[data-testid="file-input"]').setInputFiles([{ name: 'data.bin', mimeType: 'application/octet-stream', buffer: big }]);
+  await page.getByRole('button', { name: /Split 1 file/ }).first().click();
+  await page.locator('.result-list .lc-file').nth(2).waitFor({ timeout: 15000 });
+  const zip = await download(page, () => page.getByRole('button', { name: 'Download all (ZIP)' }).first().click());
+  const { unzipSync } = await import('fflate');
+  const parts = Object.entries(unzipSync(new Uint8Array(zip.bytes))).sort(([a], [b]) => a.localeCompare(b));
+  assert(parts.map(([n]) => n).join(',') === 'data.bin.001,data.bin.002,data.bin.003', parts.map(([n]) => n).join(','));
+  await uploadAndRun(page, 'file-merger', parts.map(([n, d]) => ({ name: n, mimeType: 'application/octet-stream', buffer: Buffer.from(d) })), /Merge 3 parts/);
+  await page.getByText('data.bin is ready').waitFor({ timeout: 15000 });
+  const merged = await download(page, () => page.locator('.lc-alert').getByRole('button', { name: 'Download' }).click());
+  const h = (b) => createHash('sha256').update(b).digest('hex');
+  assert(h(merged.bytes) === h(big), 'merged file differs');
+});
+
+await test('File Hash Generator and Checksum Verifier agree', async () => {
+  const abc = { name: 'abc.txt', mimeType: 'text/plain', buffer: Buffer.from('abc') };
+  await uploadAndRun(page, 'file-hash-generator', [abc], /Hash 1 file/);
+  await page.getByText('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad').waitFor({ timeout: 15000 });
+  await page.goto(`${BASE}/tools/file-checksum-verifier`);
+  await page.locator('.runner__panel input[type="text"]').fill('900150983CD24FB0D6963F7D28E17F72');
+  await page.locator('[data-testid="file-input"]').setInputFiles([abc]);
+  await page.getByRole('button', { name: /Check 1 file/ }).first().click();
+  await page.getByText('Match: this file is exactly the one described.').waitFor({ timeout: 15000 });
+});
+
+await test('MIME Type Detector spots a misnamed file', async () => {
+  await uploadAndRun(page, 'mime-type-detector', [{ ...png, name: 'holiday.jpg', mimeType: 'image/jpeg' }], /Check 1 file/);
+  await page.getByText('The name says .jpg, but the content is a PNG image.').waitFor({ timeout: 15000 });
 });
 
 await test('a damaged file shows a clear error', async () => {

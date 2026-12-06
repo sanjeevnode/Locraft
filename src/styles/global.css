@@ -203,3 +203,9 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .swatch { height: 96px; border-radius: var(--radius-md); border: 1px solid var(--line); }
 @media (max-width: 639px) { .textarea { min-height: 180px; } }
 .result-list { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-2); }
+.inspect-item { display: flex; flex-direction: column; gap: var(--space-2); }
+.inspect { display: flex; flex-direction: column; gap: var(--space-2); }
+.inspect__note { display: flex; align-items: center; gap: var(--space-2); font: 600 14px/20px var(--font-sans); color: var(--ink); }
+.inspect--success .inspect__note { color: var(--success-ink); }
+.inspect--warning .inspect__note { color: var(--warning-ink); }
+.inspect--danger .inspect__note { color: var(--danger-ink); }

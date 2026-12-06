@@ -4,14 +4,15 @@ import { Button } from '@/components/ui/Button';
 import { Dropzone } from '@/components/ui/Dropzone';
 import { FileItem } from '@/components/ui/FileItem';
 import { Icon } from '@/components/ui/Icon';
-import { defaultOptions, engineFor, type Options, type Output } from '@/engines';
+import { defaultOptions, engineFor, type InspectResult, type Options, type Output } from '@/engines';
+import { IconButton } from '@/components/ui/IconButton';
 import { messageFor } from '@/engines/errors';
 import { downloadBlob } from '@/lib/download';
 import { baseName, formatBytes, formatChange, formatLabel } from '@/lib/format';
 import { Field } from './Field';
 
 type Status = 'queued' | 'processing' | 'done' | 'error';
-interface Item { id: string; file: File; status: Status; progress: number; outputs?: Output[]; error?: string }
+interface Item { id: string; file: File; status: Status; progress: number; outputs?: Output[]; info?: InspectResult; error?: string }
 
 let counter = 0;
 const newId = () => `f${Date.now().toString(36)}${(counter++).toString(36)}`;
@@ -30,6 +31,7 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
   const [running, setRunning] = useState(false);
   const [combined, setCombined] = useState<Output | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
   if (!engine) return <Alert tone="info" title="Coming soon">This tool is not ready yet.</Alert>;
@@ -56,6 +58,7 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
 
   const pending = perFile ? items.filter((it) => it.status === 'queued' || it.status === 'error') : items;
   const doneItems = items.filter((it) => it.status === 'done' && it.outputs?.length);
+  const inspected = items.filter((it) => it.status === 'done' && it.info);
   const outputs = doneItems.flatMap((it) => it.outputs!);
   const canRun = !running && (perFile ? pending.length > 0 : items.length >= minFiles);
   const totalBefore = items.reduce((s, it) => s + it.file.size, 0);
@@ -79,8 +82,12 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
         update(it.id, { status: 'processing', progress: 5, error: undefined });
         try {
           const progress = (f: number) => update(it.id, { progress: Math.round(f * 100) });
-          const result = engine.mode === 'each' ? [await engine.run(it.file, options, progress)] : await engine.run(it.file, options, progress);
-          update(it.id, { status: 'done', progress: 100, outputs: result });
+          if (engine.mode === 'inspect') {
+            update(it.id, { status: 'done', progress: 100, info: await engine.run(it.file, options, progress) });
+          } else {
+            const result = engine.mode === 'each' ? [await engine.run(it.file, options, progress)] : await engine.run(it.file, options, progress);
+            update(it.id, { status: 'done', progress: 100, outputs: result });
+          }
         } catch (err) {
           update(it.id, { status: 'error', error: messageFor(err).message });
         }
@@ -110,6 +117,8 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
     primary = <Button variant="primary" size="lg" block disabled>Working…</Button>;
   } else if (!perFile && combined) {
     primary = <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(combined.blob, combined.name)}>Download {combined.name}</Button>;
+  } else if (engine.mode === 'inspect' && pending.length === 0 && inspected.length > 0) {
+    primary = <Button variant="primary" size="lg" block disabled icon="check">All files checked</Button>;
   } else if (perFile && pending.length === 0 && outputs.length > 1) {
     primary = <Button variant="primary" size="lg" block icon="download" onClick={downloadAll}>Download all (ZIP)</Button>;
   } else if (perFile && pending.length === 0 && outputs.length === 1) {
@@ -128,8 +137,8 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
               const outs = it.outputs ?? [];
               const single = outs.length === 1 ? outs[0] : undefined;
               return (
+                <div key={it.id} className={it.info ? 'inspect-item' : undefined}>
                 <FileItem
-                  key={it.id}
                   name={it.file.name}
                   size={formatBytes(it.file.size)}
                   format={single && engine.mode === 'each' ? formatLabel(single.name) : formatLabel(it.file.name)}
@@ -144,6 +153,23 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
                   onMoveUp={!perFile && !running && i > 0 ? () => move(i, -1) : undefined}
                   onMoveDown={!perFile && !running && i < items.length - 1 ? () => move(i, 1) : undefined}
                 />
+                {it.info ? (
+                  <div className={['inspect', it.info.tone ? `inspect--${it.info.tone}` : ''].join(' ')}>
+                    {it.info.note ? <p className="inspect__note"><Icon name={it.info.tone === 'success' ? 'check-circle' : it.info.tone === 'danger' ? 'x-circle' : 'alert'} size={18} />{it.info.note}</p> : null}
+                    <div className="kv">
+                      {it.info.rows.map(([k, v], r) => (
+                        <div key={k} className="kv__row">
+                          <span className="kv__key">{k}</span>
+                          <code className="kv__value">{v}</code>
+                          <IconButton size="sm" icon={copied === `${it.id}-${r}` ? 'check' : 'copy'} label={`Copy ${k}`} onClick={async () => {
+                            try { await navigator.clipboard.writeText(v); setCopied(`${it.id}-${r}`); setTimeout(() => setCopied(null), 1500); } catch { /* clipboard blocked */ }
+                          }} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                </div>
               );
             })}
           </div>
@@ -159,6 +185,9 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
               {formatBytes(combined.blob.size)} · made from {items.length} {items.length === 1 ? 'file' : 'files'} on this device.
             </Alert>
           ) : null}
+          {engine.mode === 'inspect' && engine.summary && inspected.length > 1 && !running
+            ? <Alert tone="info" title="Total">{engine.summary(inspected.map((it) => it.file))}</Alert>
+            : null}
           {perFile && outputs.length > 0 && !running ? (
             <Alert
               tone={failed ? 'warning' : 'success'}

@@ -1,6 +1,6 @@
 // Which engine runs each working tool, what it accepts, and the settings it shows.
 import type { OutputType } from './image';
-import { baseName } from '@/lib/format';
+import { baseName, formatBytes } from '@/lib/format';
 import { ToolError } from './errors';
 
 export type OptionValue = string | number | boolean;
@@ -30,7 +30,10 @@ export interface EachEngine extends Base { mode: 'each'; run: (file: File, o: Op
 export interface CombineEngine extends Base { mode: 'combine'; minFiles: number; run: (files: File[], o: Options, progress: Progress) => Promise<Output> }
 /** One input file → several results (split PDFs, one image per page, extracted archives). */
 export interface ExpandEngine extends Base { mode: 'expand'; run: (file: File, o: Options, progress: Progress) => Promise<Output[]> }
-export type Engine = EachEngine | CombineEngine | ExpandEngine;
+export interface InspectResult { rows: [label: string, value: string][]; tone?: 'success' | 'warning' | 'danger'; note?: string }
+/** Reads facts about each file (hashes, sizes, types) instead of producing new files. */
+export interface InspectEngine extends Base { mode: 'inspect'; run: (file: File, o: Options, progress: Progress) => Promise<InspectResult>; summary?: (files: File[]) => string }
+export type Engine = EachEngine | CombineEngine | ExpandEngine | InspectEngine;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const image = () => import('./image');
@@ -48,6 +51,10 @@ const ACCEPT = {
   TIFF: { types: 'image/tiff,.tif,.tiff', label: 'TIFF · TIF' },
   IMAGES: { types: 'image/jpeg,image/png,image/webp,image/avif,image/bmp,image/gif,.jpg,.jpeg,.png,.webp,.avif,.bmp,.gif', label: 'JPG · PNG · WebP · AVIF · BMP · GIF' },
   PDF: { types: 'application/pdf,.pdf', label: 'PDF' },
+  ANY: { types: '', label: 'Any file' },
+  ZIP: { types: 'application/zip,.zip', label: 'ZIP' },
+  TAR: { types: 'application/x-tar,application/gzip,.tar,.tgz,.tar.gz', label: 'TAR · TAR.GZ · TGZ' },
+  GZ: { types: 'application/gzip,.gz,.tgz', label: 'GZ · TGZ' },
 } as const;
 
 const quality = (def: number, when?: (o: Options) => boolean): OptionSpec =>
@@ -136,6 +143,34 @@ function pdfRender(type: OutputType): ExpandEngine {
     options: [{ kind: 'segmented', id: 'scale', label: 'Resolution', default: '2', choices: [{ value: '1', label: '72 dpi' }, { value: '2', label: '144 dpi' }, { value: '3', label: '216 dpi' }] }],
     action: (n) => `Convert ${plural(n, 'PDF')}`,
     run: async (file, o, progress) => (await import('./pdfjs')).renderPdf(file, type, Number(o.scale), progress),
+  };
+}
+
+const files_ = () => import('./files');
+const levelOpt: OptionSpec = { kind: 'segmented', id: 'level', label: 'Compression', default: '6', choices: [{ value: '1', label: 'Fast' }, { value: '6', label: 'Normal' }, { value: '9', label: 'Smallest' }] };
+function decimalSize(n: number) {
+  const u = ['bytes', 'kB', 'MB', 'GB', 'TB'];
+  let v = n, i = 0;
+  while (v >= 1000 && i < u.length - 1) { v /= 1000; i++; }
+  return i ? `${v >= 100 ? Math.round(v) : v.toFixed(2)} ${u[i]}` : `${n} bytes`;
+}
+function detector(kind: 'mime' | 'format'): InspectEngine {
+  return {
+    mode: 'inspect', accept: ACCEPT.ANY.types, acceptLabel: ACCEPT.ANY.label, options: [],
+    action: (n) => `Check ${plural(n, 'file')}`,
+    run: async (file) => {
+      const { detectFile, mimeForExtension } = await files_();
+      const { extensionOf } = await import('@/lib/format');
+      const d = await detectFile(file);
+      const ext = extensionOf(file.name);
+      const expectedMime = mimeForExtension(file.name);
+      if (!d) return { tone: 'warning', note: 'Unknown binary format: no known signature was found.', rows: [['Your file extension', ext ? `.${ext}` : '(none)'], ['Browser reports', file.type || '(nothing)']] };
+      const sameExt = !ext || d.ext === ext || (d.ext === 'jpg' && ext === 'jpeg') || (d.ext === 'tiff' && ext === 'tif') || (d.ext === 'txt' && !expectedMime.startsWith('image/') && !expectedMime.startsWith('application/pdf'));
+      const rows: [string, string][] = kind === 'mime'
+        ? [['MIME type (from content)', d.mime], ['Detected as', d.name], ['Extension suggests', expectedMime || '(unknown extension)'], ['Browser reports', file.type || '(nothing)']]
+        : [['Format', d.name], ['Usual extension', d.ext ? `.${d.ext}` : '(none)'], ['Your file extension', ext ? `.${ext}` : '(none)'], ['MIME type', d.mime]];
+      return sameExt ? { tone: 'success', note: `This is a ${d.name}.`, rows } : { tone: 'warning', note: `The name says .${ext}, but the content is a ${d.name}.`, rows };
+    },
   };
 }
 
@@ -257,6 +292,112 @@ export const ENGINES: Record<string, () => Engine> = {
       return { blob: new Blob([text], { type: 'text/plain;charset=utf-8' }), name: `${baseName(file.name)}.txt` };
     },
   }),
+  'zip-creator': () => ({
+    mode: 'combine', minFiles: 1, accept: ACCEPT.ANY.types, acceptLabel: ACCEPT.ANY.label,
+    options: [levelOpt],
+    action: (n) => `Create ZIP from ${plural(n, 'file')}`,
+    run: async (files, o, progress) => {
+      const { createZip } = await files_();
+      return { blob: await createZip(files, Number(o.level), progress), name: files.length === 1 ? `${baseName(files[0].name)}.zip` : 'files.zip' };
+    },
+  }),
+  'zip-extractor': () => ({
+    mode: 'expand', accept: ACCEPT.ZIP.types, acceptLabel: ACCEPT.ZIP.label, options: [],
+    action: (n) => `Extract ${plural(n, 'archive')}`,
+    run: async (file, _o, progress) => { progress(0.3); return (await files_()).extractZip(file); },
+  }),
+  'tar-extractor': () => ({
+    mode: 'expand', accept: ACCEPT.TAR.types, acceptLabel: ACCEPT.TAR.label, options: [],
+    action: (n) => `Extract ${plural(n, 'archive')}`,
+    run: async (file, _o, progress) => { progress(0.3); return (await files_()).extractTar(file); },
+  }),
+  'gzip-extractor': () => ({
+    mode: 'each', accept: ACCEPT.GZ.types, acceptLabel: ACCEPT.GZ.label, options: [],
+    action: (n) => `Unpack ${plural(n, 'file')}`,
+    run: async (file, _o, progress) => { progress(0.3); return (await files_()).extractGzip(file); },
+  }),
+  'file-compressor': () => ({
+    mode: 'combine', minFiles: 1, accept: ACCEPT.ANY.types, acceptLabel: ACCEPT.ANY.label,
+    options: [
+      { kind: 'segmented', id: 'format', label: 'Format', default: 'zip', choices: [{ value: 'zip', label: 'ZIP' }, { value: 'gzip', label: 'GZIP (one file)' }] },
+      levelOpt,
+    ],
+    action: (n) => `Compress ${plural(n, 'file')}`,
+    run: async (files, o, progress) => (await files_()).compressFiles(files, o.format as 'zip' | 'gzip', Number(o.level), progress),
+  }),
+  'file-splitter': () => ({
+    mode: 'expand', accept: ACCEPT.ANY.types, acceptLabel: ACCEPT.ANY.label,
+    options: [{ kind: 'number', id: 'size', label: 'Part size', min: 1, max: 4096, default: 10, suffix: 'MB' }],
+    action: (n) => `Split ${plural(n, 'file')}`,
+    run: async (file, o) => (await files_()).splitFile(file, Number(o.size) * 1024 * 1024),
+  }),
+  'file-merger': () => ({
+    mode: 'combine', minFiles: 2, accept: ACCEPT.ANY.types, acceptLabel: 'Parts like video.mp4.001, .002…',
+    options: [],
+    action: (n) => `Merge ${plural(n, 'part')}`,
+    run: async (files, _o, progress) => {
+      const { mergedName } = await files_();
+      progress(1);
+      return { blob: new Blob(files), name: mergedName(files[0].name) };
+    },
+  }),
+  'file-renamer': () => ({
+    mode: 'each', accept: ACCEPT.ANY.types, acceptLabel: ACCEPT.ANY.label,
+    options: [{ kind: 'text', id: 'name', label: 'New name (the extension is kept)', default: 'renamed-file', placeholder: 'holiday-photo' }],
+    action: (n) => `Rename ${plural(n, 'file')}`,
+    run: async (file, o) => {
+      const { renameWith } = await files_();
+      return { blob: file, name: renameWith(String(o.name).replace(/\{/g, ''), 0, 1, file.name, 1) };
+    },
+  }),
+  'batch-file-renamer': () => ({
+    mode: 'combine', minFiles: 1, accept: ACCEPT.ANY.types, acceptLabel: ACCEPT.ANY.label,
+    options: [
+      { kind: 'text', id: 'pattern', label: 'Pattern: {n} number, {name} old name', default: 'photo-{n}', placeholder: 'photo-{n}', mono: true },
+      { kind: 'number', id: 'start', label: 'Start numbering at', min: 0, max: 100000, default: 1 },
+    ],
+    action: (n) => `Rename ${plural(n, 'file')}`,
+    run: async (files, o, progress) => {
+      const { renameWith } = await files_();
+      const { zipFiles } = await import('./zip');
+      const renamed = files.map((f, i) => ({ name: renameWith(String(o.pattern), i, files.length, f.name, Number(o.start)), blob: f as Blob }));
+      progress(0.5);
+      return { blob: await zipFiles(renamed), name: 'renamed-files.zip' };
+    },
+  }),
+  'file-hash-generator': () => ({
+    mode: 'inspect', accept: ACCEPT.ANY.types, acceptLabel: ACCEPT.ANY.label,
+    options: [{ kind: 'select', id: 'algo', label: 'Algorithm', default: 'all', choices: [{ value: 'all', label: 'All (MD5, SHA-1, SHA-256, SHA-512)' }, { value: 'md5', label: 'MD5' }, { value: 'sha1', label: 'SHA-1' }, { value: 'sha256', label: 'SHA-256' }, { value: 'sha512', label: 'SHA-512' }] }],
+    action: (n) => `Hash ${plural(n, 'file')}`,
+    run: async (file, o, progress) => {
+      const { hashFile, algoLabel } = await files_();
+      const algos = (o.algo === 'all' ? ['md5', 'sha1', 'sha256', 'sha512'] : [o.algo]) as ('md5' | 'sha1' | 'sha256' | 'sha512')[];
+      const hashes = await hashFile(file, algos, progress);
+      return { rows: algos.map((a) => [algoLabel(a), hashes[a]] as [string, string]) };
+    },
+  }),
+  'file-checksum-verifier': () => ({
+    mode: 'inspect', accept: ACCEPT.ANY.types, acceptLabel: ACCEPT.ANY.label,
+    options: [{ kind: 'text', id: 'expected', label: 'Expected checksum (MD5, SHA-1, SHA-256 or SHA-512)', default: '', placeholder: 'Paste the checksum from the download page', mono: true }],
+    action: (n) => `Check ${plural(n, 'file')}`,
+    run: async (file, o, progress) => {
+      const { hashFile, algoForChecksum, algoLabel } = await files_();
+      const expected = String(o.expected).trim().toLowerCase().replace(/^.*?([0-9a-f]{32,128}).*$/s, '$1');
+      const algo = algoForChecksum(expected);
+      if (!algo || !/^[0-9a-f]+$/.test(expected)) throw new ToolError('invalid_input', 'Paste a checksum first: 32 (MD5), 40 (SHA-1), 64 (SHA-256) or 128 (SHA-512) hex characters.');
+      const actual = (await hashFile(file, [algo], progress))[algo];
+      const match = actual === expected;
+      return { tone: match ? 'success' : 'danger', note: match ? 'Match: this file is exactly the one described.' : 'No match: the file is different, damaged or incomplete.', rows: [['Algorithm', algoLabel(algo)], ['Expected', expected], ['This file', actual]] };
+    },
+  }),
+  'file-size-calculator': () => ({
+    mode: 'inspect', accept: ACCEPT.ANY.types, acceptLabel: ACCEPT.ANY.label, options: [],
+    action: (n) => `Measure ${plural(n, 'file')}`,
+    run: async (file) => ({ rows: [['Exact size', `${file.size.toLocaleString('en')} bytes`], ['Decimal', decimalSize(file.size)], ['Binary', formatBytes(file.size).replace('KB', 'KiB').replace('MB', 'MiB').replace('GB', 'GiB')]] }),
+    summary: (files) => { const t = files.reduce((s, f) => s + f.size, 0); return `${plural(files.length, 'file')}: ${decimalSize(t)} in total (${t.toLocaleString('en')} bytes).`; },
+  }),
+  'mime-type-detector': () => detector('mime'),
+  'file-format-detector': () => detector('format'),
   'pdf-merger': () => ({
     mode: 'combine',
     minFiles: 2,
