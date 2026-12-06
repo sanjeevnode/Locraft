@@ -13,11 +13,14 @@ interface Props {
   tabbar?: boolean;
   /** The header search box. The home page has its own, so it hides this one. */
   headerSearch?: boolean;
+  /** Keep the page out of search results (the 404 page). */
+  noindex?: boolean;
   image?: string;
 }
-const { title, description = SITE.description, active = 'none', tabbar = true, headerSearch = true, image = '/og.png' } = Astro.props;
+const { title, description = SITE.description, active = 'none', tabbar = true, headerSearch = true, noindex = false, image = '/og.png' } = Astro.props;
 const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name}: ${SITE.tagline.replace(/\.$/, '')}`;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+// Pages are built as .html files, but Vercel serves them without the extension (cleanUrls): link to that address.
+const canonical = new URL(Astro.url.pathname.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, ''), Astro.site);
 const ogImage = new URL(image, Astro.site);
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -64,7 +67,7 @@ const tabs = [
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <meta name="author" content={SITE.creator.handle} />
-    <link rel="canonical" href={canonical} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/InstrumentSans-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/BricolageGrotesque-Variable.woff2" as="font" type="font/woff2" crossorigin />

@@ -71,7 +71,7 @@ function base64Bytes(input: string): Uint8Array | null {
 
 export const MORE_TEXT_ENGINES: Record<string, () => TextEngine> = {
   'qr-code-generator': () => ({
-    input: 'text', placeholder: 'A link, text, phone number or Wi-Fi details…', sample: 'https://locraft.vercel.app',
+    input: 'text', placeholder: 'A link, text, phone number or Wi-Fi details…', sample: 'https://locraft.sanjeevnode.in',
     options: [
       seg('format', 'Format', 'png', [['png', 'PNG'], ['svg', 'SVG']]),
       rng('size', 'Size', 128, 2048, 512, 'px', 64),

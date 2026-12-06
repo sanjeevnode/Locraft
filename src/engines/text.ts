@@ -567,7 +567,7 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
     },
   }),
   'regex-tester': () => ({
-    input: 'text', placeholder: 'Text to test against…', sample: 'Contact: hello@example.com, team@locraft.app',
+    input: 'text', placeholder: 'Text to test against…', sample: 'Contact: hello@example.com, team@example.org',
     options: [{ kind: 'text', id: 'pattern', label: 'Pattern', default: '[\\w.]+@[\\w.]+', mono: true }, { kind: 'text', id: 'flags', label: 'Flags', default: 'g', mono: true }],
     run: (s, o) => {
       const pattern = String(o.pattern);
@@ -620,7 +620,7 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
     },
   }),
   'url-parser': () => ({
-    input: 'text', placeholder: 'Paste a URL…', sample: 'https://locraft.app/tools/jpg-to-png?quality=90&lang=en#settings', options: [],
+    input: 'text', placeholder: 'Paste a URL…', sample: 'https://locraft.sanjeevnode.in/tools/jpg-to-png?quality=90&lang=en#settings', options: [],
     run: (s) => {
       const t = s.trim();
       if (!t) return {};
