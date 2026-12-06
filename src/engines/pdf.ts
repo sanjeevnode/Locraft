@@ -7,7 +7,7 @@ import { baseName, extensionOf } from '@/lib/format';
 
 type Progress = (fraction: number) => void;
 
-async function loadPdf(file: File): Promise<PDFDocument> {
+export async function loadPdf(file: File): Promise<PDFDocument> {
   const bytes = await file.arrayBuffer();
   try {
     return await PDFDocument.load(bytes, { updateMetadata: false });
@@ -84,6 +84,11 @@ export async function imagesToPdf(files: File[], size: PageSize, margin: number,
   const bytes = await doc.save();
   onProgress(1);
   return new Blob([bytes as BlobPart], { type: 'application/pdf' });
+}
+
+export async function savePdf(doc: PDFDocument, objectStreams = true): Promise<Blob> {
+  doc.setProducer('Locraft');
+  return new Blob([(await doc.save({ useObjectStreams: objectStreams })) as BlobPart], { type: 'application/pdf' });
 }
 
 // ---------- page tools ----------

@@ -18,6 +18,8 @@ const category = categoryById.get(tool.category)!;
 const ready = tool.status === 'available';
 const runner = RUNNER[tool.slug];
 const related = readyFirst(toolsIn(tool.category).filter((t) => t.slug !== tool.slug)).slice(0, 4).map((t) => t.slug);
+// Lower-case a title for use mid-sentence, keeping acronyms like PDF.
+const lowerTitle = (t: string) => t.split(' ').map((w) => (/^[A-Z]{2,}$/.test(w) ? w : w.toLowerCase())).join(' ');
 const metaDescription = `${tool.description} Free, private and fast: ${tool.name} runs in your browser, so your files never leave your device.`;
 ---
 <BaseLayout title={`${tool.name}: free, private, in your browser`} description={metaDescription} tabbar={!ready || runner === 'text'} active="tools">
@@ -46,7 +48,7 @@ const metaDescription = `${tool.description} Free, private and fast: ${tool.name
         <p class="lead">It will run entirely in your browser like every Locraft tool, so your files never leave your device. Want it sooner? Let us know.</p>
         <div class="actions">
           <Button variant="primary" href={SITE.requestToolUrl + encodeURIComponent(tool.name)} icon="github">Request this tool</Button>
-          <Button variant="secondary" href={categoryUrl(category)}>See {category.title.toLowerCase()}</Button>
+          <Button variant="secondary" href={categoryUrl(category)}>See {lowerTitle(category.title)}</Button>
         </div>
       </section>
     )}
@@ -75,7 +77,7 @@ const metaDescription = `${tool.description} Free, private and fast: ${tool.name
 
     {related.length > 0 && (
       <section class="section" aria-labelledby="related" style="margin-top: var(--space-8)">
-        <div class="section-head"><h2 class="h-section" id="related">More {category.title.toLowerCase()}</h2><a href={categoryUrl(category)}>See all</a></div>
+        <div class="section-head"><h2 class="h-section" id="related">More {lowerTitle(category.title)}</h2><a href={categoryUrl(category)}>See all</a></div>
         <ToolGrid client:visible slugs={related} />
       </section>
     )}

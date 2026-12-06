@@ -31,3 +31,15 @@ bg = Image.new('RGB', (400, 300), (236, 236, 236))
 d = ImageDraw.Draw(bg)
 d.ellipse([120, 70, 280, 230], fill=(200, 30, 40))
 bg.save('subject.png')
+
+# A large, detailed photo for the PDF compressor and image extractor.
+import random
+random.seed(7)
+big = Image.new('RGB', (1800, 1200))
+d = ImageDraw.Draw(big)
+for y in range(1200):
+    d.line([(0, y), (1800, y)], fill=(30 + y // 8, 120 + (y % 60), 210 - y // 7))
+for _ in range(400):
+    x, y, r = random.randint(0, 1800), random.randint(0, 1200), random.randint(5, 60)
+    d.ellipse([x - r, y - r, x + r, y + r], fill=(random.randint(0, 255), random.randint(0, 255), random.randint(0, 255)))
+big.save('photo-large.jpg', quality=95)

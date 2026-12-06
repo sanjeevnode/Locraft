@@ -65,6 +65,11 @@ const FILE_TOOLS = [
   'image-enhancer', 'image-watermark-tool', 'image-border-tool', 'image-upscaler', 'image-background-remover', 'image-background-changer',
   'image-to-base64', 'image-metadata-viewer', 'image-metadata-remover', 'image-dimensions-viewer', 'image-to-text-ocr',
   'image-comparison', 'image-collage-maker', 'image-joiner', 'image-splitter', 'favicon-generator', 'qr-code-reader',
+  // PDF
+  'html-to-pdf', 'pdf-page-number-generator', 'pdf-watermark-tool', 'pdf-header-and-footer-editor', 'pdf-page-cropper',
+  'pdf-page-duplicator', 'pdf-page-size-converter', 'pdf-metadata-editor', 'pdf-bookmark-editor', 'pdf-comparison-tool',
+  'pdf-compressor', 'pdf-password-protector', 'pdf-password-remover', 'pdf-ocr', 'pdf-repair-tool', 'pdf-flattening-tool',
+  'pdf-grayscale-converter', 'pdf-image-extractor', 'pdf-attachment-extractor',
 ];
 const TEXT_TOOLS = [
   'text-case-converter', 'text-formatter', 'text-cleaner', 'duplicate-line-remover', 'text-sorter', 'word-counter', 'character-counter',
@@ -75,7 +80,7 @@ const TEXT_TOOLS = [
   'qr-code-generator', 'base64-to-image', 'csv-to-json', 'json-to-csv', 'text-comparison-tool', 'json-viewer',
   'html-formatter', 'css-minifier', 'javascript-minifier', 'sql-formatter',
 ];
-const CUSTOM_TOOLS = ['image-cropper', 'passport-photo-maker', 'profile-picture-maker', 'image-color-picker'];
+const CUSTOM_TOOLS = ['image-cropper', 'passport-photo-maker', 'profile-picture-maker', 'image-color-picker', 'pdf-editor', 'pdf-signer', 'pdf-redactor', 'pdf-form-filler'];
 export const RUNNER: Record<string, Runner> = Object.fromEntries([
   ...FILE_TOOLS.map((s) => [s, 'file']), ...TEXT_TOOLS.map((s) => [s, 'text']), ...CUSTOM_TOOLS.map((s) => [s, 'custom']),
 ]);
