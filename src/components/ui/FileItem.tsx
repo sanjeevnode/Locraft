@@ -1,6 +1,7 @@
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
+import { splitFileName } from '@/lib/format';
 
 export interface FileItemProps {
   name: string;
@@ -26,7 +27,10 @@ export function FileItem({ name, size, format = 'FILE', status = 'queued', progr
     <div className={['lc-file', status === 'error' && 'lc-file--error', className].filter(Boolean).join(' ')} data-status={status}>
       <span className="lc-file__fmt" aria-hidden="true">{format}</span>
       <div className="lc-file__main">
-        <span className="lc-file__name" title={name}>{name}</span>
+        <span className="lc-file__name" title={name}>
+          <span className="lc-file__name-head">{splitFileName(name).head}</span>
+          <span className="lc-file__name-tail">{splitFileName(name).tail}</span>
+        </span>
         <div className="lc-file__meta">
           <span>{size}</span>
           {status === 'queued' ? <span>· Waiting</span> : null}

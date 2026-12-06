@@ -30,3 +30,16 @@ export function formatLabel(name: string): string {
   const ext = extensionOf(name);
   return (ext === 'jpeg' || ext === 'jfif' ? 'JPG' : ext || 'FILE').toUpperCase().slice(0, 4);
 }
+
+/**
+ * Splits a file name for middle truncation: the head may be cut with an ellipsis,
+ * the tail (last few characters plus the extension) always stays visible.
+ * "goa-sunset-2026.png" → { head: "goa-sunset-", tail: "2026.png" }
+ */
+export function splitFileName(name: string, keep = 4): { head: string; tail: string } {
+  const dot = name.lastIndexOf('.');
+  const ext = dot > 0 && name.length - dot <= 6 ? name.slice(dot) : '';
+  const base = ext ? name.slice(0, dot) : name;
+  const n = Math.min(keep, Math.max(0, base.length - 1));
+  return { head: base.slice(0, base.length - n), tail: base.slice(base.length - n) + ext };
+}

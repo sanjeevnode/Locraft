@@ -184,6 +184,24 @@ await test('pages send no requests to other sites', async () => {
   assert(foreign.length === 0, `foreign requests: ${foreign.join(', ')}`);
 });
 
+await test('long file names shorten in the middle and keep the extension', async () => {
+  const phone = await browser.newPage({ viewport: { width: 375, height: 800 }, deviceScaleFactor: 1 });
+  await phone.goto(`${BASE}/tools/png-to-jpg`);
+  const long = { name: 'family-holiday-photos-from-goa-beach-sunset-2026.png', mimeType: 'image/png', buffer: makePng(40, 30) };
+  await phone.locator('[data-testid="file-input"]').setInputFiles([long]);
+  const row = phone.locator('.lc-file__name').first();
+  await row.waitFor();
+  const info = await row.evaluate((el) => {
+    const head = el.querySelector('.lc-file__name-head');
+    const tail = el.querySelector('.lc-file__name-tail');
+    return { tail: tail.textContent, cut: head.scrollWidth > head.clientWidth, lines: Math.round(el.getBoundingClientRect().height / 20), tailVisible: tail.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1 };
+  });
+  await phone.close();
+  assert(info.tail === '2026.png', `tail ${info.tail}`);
+  assert(info.cut && info.tailVisible, 'head should be cut, tail visible');
+  assert(info.lines === 1, `name wraps onto ${info.lines} lines`);
+});
+
 await test('phone layout has no sideways scrolling', async () => {
   const phone = await browser.newPage({ viewport: { width: 375, height: 800 }, deviceScaleFactor: 1 });
   for (const path of ['/', '/tools/png-to-jpg', '/category/pdf', '/about']) {

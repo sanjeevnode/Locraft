@@ -179,7 +179,10 @@ body { margin: 0; background: var(--surface-100); color: var(--ink); font-family
   font: 600 11px/16px var(--font-mono); letter-spacing: .02em; text-transform: uppercase;
 }
 .lc-file__main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.lc-file__name { font: 600 14px/20px var(--font-sans); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Long names shorten in the middle: start…last 4 characters + extension, on one line */
+.lc-file__name { display: flex; min-width: 0; font: 600 14px/20px var(--font-sans); color: var(--ink); white-space: nowrap; }
+.lc-file__name-head { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lc-file__name-tail { flex: none; }
 .lc-file__meta { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font: 500 12px/16px var(--font-mono); letter-spacing: .02em; color: var(--ink-muted); }
 .lc-file__saved { color: var(--success-ink); }
 .lc-file__error { font: 500 12px/16px var(--font-sans); color: var(--danger-ink); }
