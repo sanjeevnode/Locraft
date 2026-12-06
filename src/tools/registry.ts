@@ -70,6 +70,10 @@ const FILE_TOOLS = [
   'pdf-page-duplicator', 'pdf-page-size-converter', 'pdf-metadata-editor', 'pdf-bookmark-editor', 'pdf-comparison-tool',
   'pdf-compressor', 'pdf-password-protector', 'pdf-password-remover', 'pdf-ocr', 'pdf-repair-tool', 'pdf-flattening-tool',
   'pdf-grayscale-converter', 'pdf-image-extractor', 'pdf-attachment-extractor',
+  // Documents and spreadsheets
+  'txt-to-pdf', 'markdown-to-pdf', 'txt-to-docx', 'markdown-to-docx', 'html-to-docx', 'docx-to-txt', 'docx-to-html', 'docx-to-markdown',
+  'excel-to-csv', 'csv-to-excel', 'excel-to-json', 'json-to-excel', 'excel-sheet-merger', 'excel-sheet-extractor', 'csv-merger', 'csv-splitter',
+  'document-word-counter', 'document-page-counter', 'document-metadata-viewer', 'document-metadata-remover',
 ];
 const TEXT_TOOLS = [
   'text-case-converter', 'text-formatter', 'text-cleaner', 'duplicate-line-remover', 'text-sorter', 'word-counter', 'character-counter',
