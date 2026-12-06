@@ -288,7 +288,8 @@ export const TOOLS: Tool[] = SECTIONS.flatMap(({ category, group, rows }) =>
   rows.map(([name, description, formats, tile]) => {
     const slug = slugify(name);
     return {
-      slug, name, category, group, description,
+      // Short captions read better without a closing full stop.
+      slug, name, category, group, description: description.replace(/\.$/, ''),
       formats: formats.split(','),
       tile: tile === 'cat' ? CATEGORY_TILE[category] : TILE[tile],
       status: AVAILABLE.has(slug) ? 'available' : 'soon',

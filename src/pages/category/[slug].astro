@@ -29,7 +29,7 @@ const ready = tools.filter((t) => t.status === 'available').length;
     {groups.map((g) => (
       <section class="section" aria-label={g}>
         {groups.length > 1 && <h2 class="h-section" style="margin-bottom: var(--space-4)">{g}</h2>}
-        <ToolGrid client:visible slugs={readyFirst(tools.filter((t) => t.group === g)).map((t) => t.slug)} />
+        <ToolGrid client:visible list slugs={readyFirst(tools.filter((t) => t.group === g)).map((t) => t.slug)} />
       </section>
     ))}
   </div>

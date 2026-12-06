@@ -10,8 +10,11 @@ import { ToolCards } from './ToolGrid';
 
 type Filter = 'all' | 'ready' | 'favourites' | Category;
 
-/** The searchable list of all tools on the home page. Reads ?q= and ?show=favourites from the URL. */
-export default function ToolBrowser() {
+/**
+ * The searchable list of all tools on the home page. Reads ?q= and ?show=favourites from the URL.
+ * With `inputId`, it follows a search box elsewhere on the page (the hero) instead of showing its own.
+ */
+export default function ToolBrowser({ inputId }: { inputId?: string }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const { favorites } = useFavorites();
@@ -20,9 +23,21 @@ export default function ToolBrowser() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const q = params.get('q');
-    if (q) { setQuery(q); inputRef.current?.focus(); }
+    const outside = inputId ? document.getElementById(inputId) as HTMLInputElement | null : null;
+    if (q) { setQuery(q); if (outside) outside.value = q; else inputRef.current?.focus(); }
     if (params.get('show') === 'favourites') setFilter('favourites');
-  }, []);
+    if (!outside) return;
+    const onInput = () => setQuery(outside.value);
+    const form = outside.form;
+    // With scripts on, searching filters the list in place instead of reloading the page.
+    const onSubmit = (e: Event) => { e.preventDefault(); document.getElementById('tools')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    outside.addEventListener('input', onInput);
+    form?.addEventListener('submit', onSubmit);
+    return () => { outside.removeEventListener('input', onInput); form?.removeEventListener('submit', onSubmit); };
+  }, [inputId]);
+
+  // While searching, the results take the place of the popular tools, right under the search box.
+  useEffect(() => { if (inputId) document.body.classList.toggle('is-searching', Boolean(query.trim())); }, [query, inputId]);
 
   const readyCount = useMemo(() => TOOLS.filter((t) => t.status === 'available').length, []);
   const filtered = useMemo(() => {
@@ -43,12 +58,14 @@ export default function ToolBrowser() {
 
   return (
     <div>
-      <div className="browser-bar">
-        <SearchField
-          id="tools-q" inputRef={inputRef} value={query} placeholder={`Search ${TOOLS.length} tools: "heic", "merge pdf", "json"…`}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
+      {!inputId ? (
+        <div className="browser-bar">
+          <SearchField
+            id="tools-q" inputRef={inputRef} value={query} placeholder={`Search ${TOOLS.length} tools, like "heic" or "merge pdf"`}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+      ) : null}
       <div className="chips" role="group" aria-label="Filter tools">
         <Chip selected={filter === 'all'} count={TOOLS.length} onClick={() => select('all')}>All tools</Chip>
         {readyCount < TOOLS.length ? <Chip selected={filter === 'ready'} count={readyCount} onClick={() => select('ready')}>Ready now</Chip> : null}
@@ -76,11 +93,11 @@ export default function ToolBrowser() {
               <h3 className="h-section" id={`group-${c.id}`}>{c.title}</h3>
               <a href={`/category/${c.slug}`}>See all {TOOLS.filter((t) => t.category === c.id).length}</a>
             </div>
-            <ToolCards tools={filtered.filter((t) => t.category === c.id)} />
+            <ToolCards list tools={filtered.filter((t) => t.category === c.id)} />
           </section>
         ))
       ) : (
-        <ToolCards tools={filtered} />
+        <ToolCards list tools={filtered} />
       )}
     </div>
   );

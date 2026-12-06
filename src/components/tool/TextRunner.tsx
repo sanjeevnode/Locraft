@@ -134,7 +134,7 @@ export default function TextRunner({ slug, name }: { slug: string; name: string 
           {!hasResult ? <p className="panel__empty"><Icon name="sparkle" size={16} />{engine.input === 'none' ? 'Press Generate.' : pair ? 'Paste both texts. The differences appear here.' : 'The result appears here as you type.'}</p> : null}
         </section>
       </div>
-      <p className="runner__note"><Icon name="shield" size={16} />Runs in this tab. Nothing you type is sent anywhere.</p>
+      <p className="runner__note"><Icon name="shield" size={16} />Nothing you type leaves this tab</p>
     </div>
   );
 }

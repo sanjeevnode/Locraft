@@ -11,9 +11,11 @@ interface Props {
   active?: 'home' | 'tools' | 'favourites' | 'about' | 'none';
   /** Tool pages hide the tab bar so their action bar can sit at the bottom. */
   tabbar?: boolean;
+  /** The header search box. The home page has its own, so it hides this one. */
+  headerSearch?: boolean;
   image?: string;
 }
-const { title, description = SITE.description, active = 'none', tabbar = true, image = '/og.png' } = Astro.props;
+const { title, description = SITE.description, active = 'none', tabbar = true, headerSearch = true, image = '/og.png' } = Astro.props;
 const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name}: ${SITE.tagline.replace(/\.$/, '')}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL(image, Astro.site);
@@ -97,14 +99,15 @@ const tabs = [
           <a href="/category/pdf">PDF</a>
           <a href="/about" aria-current={active === 'about' ? 'page' : undefined}>About</a>
         </nav>
-        <form class="header-search" action="/" method="get" role="search">
+        {headerSearch && <form class="header-search" action="/" method="get" role="search">
           <div class="lc-search">
             <label class="lc-sr" for="header-q">Search tools</label>
             <span class="lc-search__icon"><Icon name="search" size={20} /></span>
             <input id="header-q" class="lc-search__input" type="search" name="q" placeholder={`Search ${SITE.toolCount} tools`} autocomplete="off" />
             <kbd class="lc-search__kbd" aria-hidden="true">/</kbd>
           </div>
-        </form>
+        </form>}
+        {!headerSearch && <span class="header-spacer" aria-hidden="true" />}
         <div class="header-end">
           <span class="header-badge"><Badge tone="brand" dot>On-device</Badge></span>
           <button class="lc-icon-btn lc-icon-btn--secondary theme-toggle" type="button" aria-label="Switch theme" title="Switch theme">
@@ -137,7 +140,6 @@ const tabs = [
           <a href="/#tools">All tools</a>
           <a href={SITE.requestToolUrl}>Request a tool</a>
         </nav>
-        <p class="footer-note">Files are processed in this browser tab and never uploaded.</p>
       </div>
     </footer>
 
@@ -166,8 +168,8 @@ const tabs = [
         if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
         const t = e.target as HTMLElement;
         if (t.closest('input, textarea, select, [contenteditable="true"]')) return;
-        const field = document.querySelector<HTMLInputElement>('#tools-q') || document.querySelector<HTMLInputElement>('#header-q');
-        if (field && field.offsetParent !== null) { e.preventDefault(); field.focus(); }
+        const field = [...document.querySelectorAll<HTMLInputElement>('#hero-q, #tools-q, #header-q')].find((f) => f.offsetParent !== null);
+        if (field) { e.preventDefault(); field.focus(); }
       });
     </script>
   </body>

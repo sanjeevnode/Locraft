@@ -248,7 +248,6 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
         ))}
         {engine.note ? <p className="runner__hint"><Icon name="info" size={16} />{engine.note}</p> : null}
         <div className="runner__primary">{primary}</div>
-        <p className="runner__note"><Icon name="shield" size={16} />Runs in this tab. Nothing is uploaded.</p>
       </aside>
 
       {items.length > 0 && <div className="runner__actionbar">{primary}</div>}

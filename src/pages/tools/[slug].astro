@@ -20,7 +20,7 @@ const runner = RUNNER[tool.slug];
 const related = readyFirst(toolsIn(tool.category).filter((t) => t.slug !== tool.slug)).slice(0, 4).map((t) => t.slug);
 // Lower-case a title for use mid-sentence, keeping acronyms like PDF.
 const lowerTitle = (t: string) => t.split(' ').map((w) => (/^[A-Z]{2,}$/.test(w) ? w : w.toLowerCase())).join(' ');
-const metaDescription = `${tool.description} Free, private and fast: ${tool.name} runs in your browser, so your files never leave your device.`;
+const metaDescription = `${tool.description}. Free, private and fast: ${tool.name} runs in your browser, so your files never leave your device.`;
 ---
 <BaseLayout title={`${tool.name}: free, private, in your browser`} description={metaDescription} tabbar={!ready || runner === 'text'} active="tools">
   <div class="container">
@@ -30,7 +30,7 @@ const metaDescription = `${tool.description} Free, private and fast: ${tool.name
         <p class="crumb"><a href={categoryUrl(category)}>{category.title}</a> / {tool.group}</p>
         <div class="title-row">
           <h1 class="h-page">{tool.name}</h1>
-          {ready ? <Badge tone="brand" dot>Processed on this device</Badge> : <Badge>Coming soon</Badge>}
+          {ready ? null : <Badge>Coming soon</Badge>}
         </div>
       </div>
       <p class="lead">{tool.description}</p>

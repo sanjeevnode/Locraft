@@ -155,7 +155,8 @@ const BASE_ENGINES: Record<string, () => Engine> = {
     options: [
       { kind: 'segmented', id: 'format', label: 'Save as', default: 'image/jpeg', choices: [{ value: 'image/jpeg', label: 'JPG' }, { value: 'image/webp', label: 'WebP' }] },
       quality(75),
-      { kind: 'number', id: 'maxSide', label: 'Longest side (0 = keep size)', min: 0, max: 16000, default: 0, suffix: 'px' },
+      { kind: 'segmented', id: 'size', label: 'Size', default: 'keep', choices: [{ value: 'keep', label: 'Keep size' }, { value: 'limit', label: 'Make smaller' }] },
+      { kind: 'number', id: 'maxSide', label: 'Longest side', min: 16, max: 16000, default: 2000, suffix: 'px', when: (o) => o.size === 'limit' },
     ],
     action: (n) => `Compress ${plural(n, 'image')}`,
     run: async (file, o, progress) => {
@@ -164,7 +165,7 @@ const BASE_ENGINES: Record<string, () => Engine> = {
       const { width, height } = probe;
       probe.close();
       progress(0.3);
-      const max = Number(o.maxSide) || 0;
+      const max = o.size === 'limit' ? Number(o.maxSide) || 0 : 0;
       const scale = max > 0 ? Math.min(1, max / Math.max(width, height)) : 1;
       const type = o.format as OutputType;
       const blob = await processImage(file, { type, quality: Number(o.quality) / 100, width: width * scale, height: height * scale });

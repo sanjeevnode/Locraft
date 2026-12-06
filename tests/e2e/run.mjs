@@ -101,8 +101,11 @@ console.log('Locraft end-to-end checks');
 await test('home lists all tools and search finds PDF Merger', async () => {
   await page.goto(BASE);
   assert((await page.title()).includes('Locraft'), 'title');
-  await page.locator('#tools-q').fill('merge pdf');
+  await page.locator('#hero-q').fill('merge pdf');
   await page.getByRole('link', { name: 'PDF Merger' }).first().waitFor({ timeout: 5000 });
+  // The results replace the popular tools while searching.
+  await page.waitForFunction(() => document.body.classList.contains('is-searching'));
+  assert(!(await page.locator('.home-popular').isVisible()), 'popular tools hidden while searching');
 });
 
 await test('theme toggle switches between dark and light', async () => {

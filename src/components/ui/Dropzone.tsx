@@ -16,7 +16,7 @@ export interface DropzoneProps {
 }
 
 /** Drag files onto it, tap anywhere on it, or use its button. Files are read in the browser only. */
-export function Dropzone({ onFiles, accept = 'JPG, PNG, WebP', acceptTypes, maxSize, multiple = true, title = 'Drop files here', hint = 'or choose them from your device', buttonLabel = 'Choose files', active, className }: DropzoneProps) {
+export function Dropzone({ onFiles, accept = 'JPG, PNG, WebP', acceptTypes, maxSize, multiple = true, title = 'Drop files here', hint, buttonLabel = 'Choose files', active, className }: DropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const isActive = active ?? dragging;
@@ -32,10 +32,10 @@ export function Dropzone({ onFiles, accept = 'JPG, PNG, WebP', acceptTypes, maxS
     >
       <span className="lc-drop__icon" aria-hidden="true"><Icon name="upload" size={24} /></span>
       <p className="lc-drop__title">{isActive ? 'Release to add files' : title}</p>
-      <p className="lc-drop__hint">{hint}</p>
+      {hint ? <p className="lc-drop__hint">{hint}</p> : null}
       <Button variant="secondary" onClick={open}>{buttonLabel}</Button>
       <p className="lc-drop__accept">{accept}{maxSize ? ` · up to ${maxSize}` : ''}</p>
-      <span className="lc-drop__privacy"><Icon name="shield" size={16} />Files stay on this device. Nothing is uploaded.</span>
+      <span className="lc-drop__privacy"><Icon name="shield" size={16} />Files stay on this device</span>
       <input
         ref={inputRef} type="file" className="lc-sr" tabIndex={-1} aria-hidden="true" data-testid="file-input"
         multiple={multiple} accept={acceptTypes}

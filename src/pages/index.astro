@@ -5,15 +5,15 @@ import ToolGrid from '@/components/home/ToolGrid';
 import { SearchField } from '@/components/ui/SearchField';
 import { CATEGORIES, POPULAR, TOOLS, categoryUrl, tileUrl, toolsIn } from '@/tools/registry';
 ---
-<BaseLayout active="home">
+<BaseLayout active="home" headerSearch={false}>
   <div class="container">
     <section class="hero">
       <div>
-        <p class="overline">{TOOLS.length} tools · No uploads · No account</p>
-        <h1 class="h-hero" style="margin-top: var(--space-3)">Every file tool, <em>on your device.</em></h1>
+        <p class="overline">{TOOLS.length} tools&ensp;·&ensp;No uploads&ensp;·&ensp;No account</p>
+        <h1 class="h-hero" style="margin-top: var(--space-3)">Every file tool, <em>on your device</em></h1>
         <p class="lead">Convert, compress and edit images, PDFs and documents right in your browser. Your files never leave your device.</p>
-        <form action="/" method="get" role="search">
-          <SearchField size="lg" name="q" shortcut={null} label="Search tools" placeholder='Try "jpg to png" or "merge pdf"' />
+        <form action="/#tools" method="get" role="search" id="hero-search">
+          <SearchField size="lg" name="q" id="hero-q" shortcut="/" label="Search tools" placeholder='Search tools, like "jpg to png" or "merge pdf"' />
         </form>
       </div>
       <nav class="cat-cards" aria-label="Categories">
@@ -26,7 +26,7 @@ import { CATEGORIES, POPULAR, TOOLS, categoryUrl, tileUrl, toolsIn } from '@/too
       </nav>
     </section>
 
-    <section class="section" aria-labelledby="popular">
+    <section class="section home-popular" aria-labelledby="popular">
       <div class="section-head">
         <h2 class="h-section" id="popular">Popular tools</h2>
         <a href="/#tools">See all {TOOLS.length}</a>
@@ -38,7 +38,7 @@ import { CATEGORIES, POPULAR, TOOLS, categoryUrl, tileUrl, toolsIn } from '@/too
       <div class="section-head">
         <h2 class="h-section" id="all-tools">All tools</h2>
       </div>
-      <ToolBrowser client:load />
+      <ToolBrowser client:load inputId="hero-q" />
     </section>
   </div>
 </BaseLayout>

@@ -25,7 +25,7 @@ export function Studio({ stage, panel, bar, label }: { stage: ReactNode; panel: 
       <div className="studio__main">{stage}</div>
       <aside className="runner__panel studio__panel" aria-label={`${label} settings`}>
         {panel}
-        <p className="runner__note"><Icon name="shield" size={16} />Runs in this tab. Nothing is uploaded.</p>
+        <p className="runner__note"><Icon name="shield" size={16} />Runs in this tab, nothing is uploaded</p>
       </aside>
       {bar ? <div className="runner__actionbar studio__actionbar">{bar}</div> : null}
     </div>
