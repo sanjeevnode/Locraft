@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { ACCEPT } from '@/engines/kit';
 import { recordUse } from '@/lib/history';
+import { useHandoff } from '@/lib/handoff';
 import { CanvasView, ErrorNote, SingleFile, Studio, useImageCanvas } from './shared';
 
 type RGB = [number, number, number];
@@ -63,6 +64,7 @@ function Swatch({ color, onRemove }: { color: RGB; onRemove?: () => void }) {
 
 export default function ColorPicker({ slug, name }: { slug: string; name: string }) {
   const [file, setFile] = useState<File | null>(null);
+  useHandoff((files) => setFile(files[0] ?? null));
   const { canvas, error, loading } = useImageCanvas(file);
   const [hover, setHover] = useState<{ c: RGB; x: number; y: number } | null>(null);
   const [picked, setPicked] = useState<RGB[]>([]);

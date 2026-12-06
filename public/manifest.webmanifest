@@ -1,5 +1,5 @@
 {
-  "name": "Locraft: every file tool, on your device",
+  "name": "Locraft",
   "short_name": "Locraft",
   "description": "Free file tools for images, PDFs, documents, archives and text. Everything runs on your device; nothing is uploaded.",
   "start_url": "/",
@@ -7,16 +7,68 @@
   "display": "standalone",
   "background_color": "#24222a",
   "theme_color": "#24222a",
-  "categories": ["utilities", "productivity"],
+  "categories": [
+    "utilities",
+    "productivity"
+  ],
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "HEIC to JPG", "url": "/tools/heic-to-jpg", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "PDF Merger", "url": "/tools/pdf-merger", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Image Compressor", "url": "/tools/image-compressor", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "History", "url": "/history", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    {
+      "name": "HEIC to JPG",
+      "url": "/tools/heic-to-jpg",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "PDF Merger",
+      "url": "/tools/pdf-merger",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Image Compressor",
+      "url": "/tools/image-compressor",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "History",
+      "url": "/history",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

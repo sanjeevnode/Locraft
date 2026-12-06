@@ -18,7 +18,12 @@ interface Props {
   image?: string;
 }
 const { title, description = SITE.description, active = 'none', tabbar = true, headerSearch = true, noindex = false, image = '/og.png' } = Astro.props;
-const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name}: ${SITE.tagline.replace(/\.$/, '')}`;
+// The browser tab shows just "Locraft" on the home page; tool pages keep a descriptive title for search.
+const fullTitle = title ? `${title} · ${SITE.name}` : SITE.name;
+// Link previews keep the tagline.
+const shareTitle = title ? fullTitle : `${SITE.name}: ${SITE.tagline.replace(/\.$/, '')}`;
+// In the installed app the window title is short: the page name only.
+const appTitle = title ? `${title.split(':')[0]} · ${SITE.name}` : SITE.name;
 // Pages are built as .html files, but Vercel serves them without the extension (cleanUrls): link to that address.
 const canonical = new URL(Astro.url.pathname.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, ''), Astro.site);
 const ogImage = new URL(image, Astro.site);
@@ -59,12 +64,13 @@ const tabs = [
 ] as const;
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" data-app-title={appTitle}>
   <head>
     <meta charset="utf-8" />
     {import.meta.env.PROD && <meta http-equiv="Content-Security-Policy" content={csp} />}
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{fullTitle}</title>
+    <meta name="application-name" content="Locraft" />
     <meta name="description" content={description} />
     <meta name="author" content={SITE.creator.handle} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
@@ -72,17 +78,14 @@ const tabs = [
     <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#2b2b31" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#faf9fb" media="(prefers-color-scheme: light)" />
     <meta name="apple-mobile-web-app-title" content="Locraft" />
     <link rel="preload" href="/fonts/InstrumentSans-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/BricolageGrotesque-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/InstrumentSerif-Italic.woff2" as="font" type="font/woff2" crossorigin />
-    <meta name="theme-color" content="#222227" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#efedf1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#faf9fb" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={SITE.name} />
-    <meta property="og:title" content={fullTitle} />
+    <meta property="og:title" content={shareTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
@@ -93,9 +96,12 @@ const tabs = [
         try {
           // Reserve room for the "Recent" row before it is drawn, so the page does not jump.
           try { if ((localStorage.getItem('locraft-history') || '[]').length > 2) document.documentElement.setAttribute('data-history', ''); } catch (e) {}
-          var t = localStorage.getItem('locraft-theme');
-          if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+          // Light unless the person chose Dark, or System to follow the device.
+          var pref = localStorage.getItem('locraft-theme');
+          if (pref !== 'dark' && pref !== 'system') pref = 'light';
+          var t = pref === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : pref;
           document.documentElement.dataset.theme = t;
+          document.documentElement.dataset.themePref = pref;
         } catch (e) {}
       })();
     </script>
@@ -122,10 +128,18 @@ const tabs = [
         {!headerSearch && <span class="header-spacer" aria-hidden="true" />}
         <div class="header-end">
           <span class="header-badge"><Badge tone="brand" dot>On-device</Badge></span>
-          <button class="lc-icon-btn lc-icon-btn--secondary theme-toggle" type="button" aria-label="Switch theme" title="Switch theme">
-            <span class="icon-moon"><Icon name="moon" size={20} /></span>
-            <span class="icon-sun"><Icon name="sun" size={20} /></span>
-          </button>
+          <div class="theme">
+            <button class="lc-icon-btn lc-icon-btn--secondary theme-toggle" type="button" aria-label="Theme" title="Theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu">
+              <span class="icon-sun"><Icon name="sun" size={20} /></span>
+              <span class="icon-moon"><Icon name="moon" size={20} /></span>
+              <span class="icon-monitor"><Icon name="monitor" size={20} /></span>
+            </button>
+            <div class="theme-menu" id="theme-menu" role="menu" aria-label="Theme" hidden>
+              <button type="button" role="menuitemradio" data-theme-choice="light"><Icon name="sun" size={18} />Light</button>
+              <button type="button" role="menuitemradio" data-theme-choice="dark"><Icon name="moon" size={18} />Dark</button>
+              <button type="button" role="menuitemradio" data-theme-choice="system"><Icon name="monitor" size={18} />System</button>
+            </div>
+          </div>
         </div>
       </div>
     </header>
@@ -167,8 +181,24 @@ const tabs = [
       </nav>
     )}
 
+    <div class="navbar-progress" aria-hidden="true"></div>
     <script>
       import { prefetch } from 'astro:prefetch';
+
+      // A thin bar at the top shows that a page is on its way, from the click until it appears.
+      const root = document.documentElement;
+      const loading = (on: boolean) => root.classList.toggle('is-navigating', on);
+      document.addEventListener('click', (e) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const a = (e.target as HTMLElement).closest?.('a[href]') as HTMLAnchorElement | null;
+        if (!a || a.target === '_blank' || a.hasAttribute('download') || a.origin !== location.origin) return;
+        if (a.pathname === location.pathname && a.search === location.search) return; // same page, maybe a #section
+        loading(true);
+      });
+      document.addEventListener('submit', (e) => { if (!e.defaultPrevented) setTimeout(() => { if (!e.defaultPrevented) loading(true); }, 0); });
+      addEventListener('pageshow', () => loading(false)); // also when coming back from the back/forward cache
+      // The installed app shows only the page name in its title bar.
+      if (matchMedia('(display-mode: standalone)').matches && root.dataset.appTitle) document.title = root.dataset.appTitle;
       // Phones have no hover: start fetching a page the moment a finger touches its link.
       document.addEventListener('touchstart', (e) => {
         const a = (e.target as HTMLElement).closest?.('a[href]') as HTMLAnchorElement | null;
@@ -180,14 +210,37 @@ const tabs = [
         addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* private mode or blocked */ }); });
       }
 
-      // Theme toggle: remembers the choice in this browser.
-      document.querySelectorAll<HTMLButtonElement>('.theme-toggle').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-          document.documentElement.dataset.theme = next;
-          try { localStorage.setItem('locraft-theme', next); } catch {}
-        });
+      // Theme: Light (the default), Dark, or System (follows the device). Remembered in this browser.
+      const themeBtn = document.querySelector<HTMLButtonElement>('.theme-toggle');
+      const themeMenu = document.getElementById('theme-menu');
+      const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+      const applyTheme = () => {
+        const pref = root.dataset.themePref || 'light';
+        const theme = pref === 'system' ? (darkQuery.matches ? 'dark' : 'light') : pref;
+        root.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#2b2b31' : '#faf9fb');
+        themeMenu?.querySelectorAll<HTMLButtonElement>('[data-theme-choice]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themeChoice === pref)));
+      };
+      const setMenu = (open: boolean) => {
+        if (!themeMenu || !themeBtn) return;
+        themeMenu.hidden = !open;
+        themeBtn.setAttribute('aria-expanded', String(open));
+        if (open) themeMenu.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
+      };
+      applyTheme();
+      themeBtn?.addEventListener('click', () => setMenu(themeMenu?.hidden ?? false));
+      themeMenu?.addEventListener('click', (e) => {
+        const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-theme-choice]');
+        if (!b) return;
+        root.dataset.themePref = b.dataset.themeChoice;
+        try { localStorage.setItem('locraft-theme', b.dataset.themeChoice!); } catch {}
+        applyTheme();
+        setMenu(false);
+        themeBtn?.focus();
       });
+      document.addEventListener('click', (e) => { if (themeMenu && !themeMenu.hidden && !(e.target as HTMLElement).closest('.theme')) setMenu(false); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && themeMenu && !themeMenu.hidden) { setMenu(false); themeBtn?.focus(); } });
+      darkQuery.addEventListener('change', () => { if (root.dataset.themePref === 'system') applyTheme(); });
       // "/" focuses the search field on desktop.
       document.addEventListener('keydown', (e) => {
         if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;

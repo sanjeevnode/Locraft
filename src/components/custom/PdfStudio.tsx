@@ -7,9 +7,11 @@ import { ACCEPT } from '@/engines/kit';
 import { messageFor } from '@/engines/errors';
 import { downloadBlob } from '@/lib/download';
 import { recordUse } from '@/lib/history';
+import { useHandoff } from '@/lib/handoff';
 import { baseName, formatBytes } from '@/lib/format';
 import { SingleFile, Studio } from './shared';
 import { SignaturePad } from './SignaturePad';
+import { ContinueWith } from '@/components/tool/ContinueWith';
 
 type Kind = 'text' | 'box' | 'whiteout' | 'highlight' | 'ellipse' | 'image' | 'redact';
 type Tool = 'select' | Kind | 'signature' | 'date';
@@ -145,6 +147,7 @@ function PageView({ doc, pageNo, objects, selected, tool, onCreate, onSelect, on
 export default function PdfStudio({ slug, name }: { slug: string; name: string }) {
   const mode = slug as Mode;
   const [file, setFile] = useState<File | null>(null);
+  useHandoff((files) => setFile(files[0] ?? null));
   const [doc, setDoc] = useState<PdfDoc | null>(null);
   const [pages, setPages] = useState(0);
   const [pageNo, setPageNo] = useState(0);
@@ -266,6 +269,7 @@ export default function PdfStudio({ slug, name }: { slug: string; name: string }
         </>
       ) : null}
       {result ? <Alert tone="success" title={`${outName} is ready`} action={<Button size="sm" variant="secondary" icon="download" onClick={() => downloadBlob(result, outName)}>Download</Button>}>{formatBytes(result.size)} · made on this device.</Alert> : null}
+      {result ? <ContinueWith slug={slug} results={[{ blob: result, name: outName }]} /> : null}
       <input ref={imageInput} type="file" className="lc-sr" tabIndex={-1} aria-hidden="true" accept={ACCEPT.IMAGES.types}
         onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { try { setPendingImage(await imageToPng(f)); setTool('image'); } catch (err) { setError(messageFor(err).message); } } }} />
       {padOpen ? <SignaturePad onCancel={() => setPadOpen(false)} onDone={(s) => { setSignature(s); setPadOpen(false); setTool('signature'); }} /> : null}

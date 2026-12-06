@@ -1,0 +1,77 @@
+// Milestone 4: find tools for a file, warnings for files a tool can't open, next steps, and the loading bar.
+export default async function flowSuite(t) {
+  const { test, assert, page, base, png, pdfFile, fixture } = t;
+
+  await test('File finder names a dropped file and opens the chosen tool with it', async () => {
+    await page.goto(`${base}/`);
+    await page.locator('[data-testid="finder-input"]').setInputFiles([png]);
+    const panel = page.locator('.finder');
+    await panel.waitFor();
+    assert((await panel.locator('h2').textContent()) === 'PNG image', 'detected as PNG');
+    assert(await panel.getByRole('button', { name: 'JPG', exact: true }).count() === 1, 'convert-to chips');
+    await panel.locator('.finder__tool', { hasText: 'PNG to JPG' }).first().click();
+    await page.waitForURL(/\/tools\/png-to-jpg$/);
+    await page.locator('.lc-file', { hasText: 'photo.png' }).waitFor({ timeout: 10000 });
+    await page.getByRole('button', { name: /Convert 1 file/ }).first().click();
+    await page.locator('[data-status="done"]').waitFor({ timeout: 15000 });
+  });
+
+  await test('A tool warns at once about a file it cannot open, and offers tools that can', async () => {
+    await page.goto(`${base}/tools/image-compressor`);
+    await page.locator('[data-testid="file-input"]').setInputFiles([await pdfFile()]);
+    const warn = page.locator('.lc-alert', { hasText: "can't be opened here" });
+    await warn.waitFor();
+    assert(await page.locator('.file-list .lc-file').count() === 0, 'the PDF was not added');
+    await warn.getByRole('button', { name: 'PDF Merger' }).click();
+    await page.waitForURL(/\/tools\/pdf-merger$/);
+    await page.locator('.lc-file', { hasText: 'report.pdf' }).waitFor({ timeout: 10000 });
+  });
+
+  await test('Continue with sends a result to the next tool without downloading', async () => {
+    await page.goto(`${base}/tools/image-background-remover`);
+    await page.locator('[data-testid="file-input"]').setInputFiles([fixture('subject.png', 'image/png')]);
+    await page.getByRole('button', { name: /Remove background from 1 image/ }).first().click();
+    await page.locator('[data-status="done"]').waitFor({ timeout: 20000 });
+    const row = page.locator('.continue');
+    await row.waitFor();
+    await row.getByRole('button', { name: 'Image Background Changer' }).click();
+    await page.waitForURL(/\/tools\/image-background-changer$/);
+    await page.locator('.lc-file', { hasText: 'subject-no-background.png' }).waitFor({ timeout: 10000 });
+  });
+
+  await test('Tool pages suggest next steps, and the home page recommends from history', async () => {
+    await page.goto(`${base}/tools/image-to-pdf`);
+    const next = page.locator('section[aria-labelledby="next"]');
+    assert((await next.textContent()).includes('PDF Compressor'), 'often used next');
+    await page.goto(`${base}/`);
+    await page.locator('#for-you').waitFor({ timeout: 10000 });
+  });
+
+  await test('A loading bar shows while the next page is on its way', async () => {
+    await page.goto(`${base}/about`);
+    // Click a link but stop the navigation itself, to look at the page in that moment.
+    const shown = await page.evaluate(() => {
+      document.addEventListener('click', (e) => e.preventDefault(), { once: true });
+      document.querySelector('.footer-links a[href="/privacy"]').click();
+      const on = document.documentElement.classList.contains('is-navigating');
+      const bar = getComputedStyle(document.querySelector('.navbar-progress')).opacity;
+      document.documentElement.classList.remove('is-navigating');
+      return { on, bar };
+    });
+    assert(shown.on && shown.bar === '1', JSON.stringify(shown));
+    // A link to a section of the same page is not a page change: no bar.
+    const same = await page.evaluate(() => {
+      const a = document.createElement('a'); a.href = '#main'; document.body.append(a);
+      a.click();
+      return document.documentElement.classList.contains('is-navigating');
+    });
+    assert(!same, 'no bar for a link to the same page');
+  });
+
+  await test('The installed app is called Locraft', async () => {
+    const m = await (await fetch(`${base}/manifest.webmanifest`)).json();
+    assert(m.name === 'Locraft' && m.short_name === 'Locraft', m.name);
+    await page.goto(`${base}/`);
+    assert((await page.title()) === 'Locraft', await page.title());
+  });
+}

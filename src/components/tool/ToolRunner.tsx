@@ -8,10 +8,14 @@ import { defaultOptions, engineFor, type InspectResult, type Options, type Outpu
 import { messageFor } from '@/engines/errors';
 import { downloadBlob } from '@/lib/download';
 import { recordUse, repeatOptions } from '@/lib/history';
+import { openWithFiles, useHandoff } from '@/lib/handoff';
+import { fits, type Match } from '@/lib/match';
+import { toolUrl } from '@/tools/registry';
 import { baseName, formatBytes, formatChange, formatLabel } from '@/lib/format';
 import { Field } from './Field';
 import { InfoTable } from './InfoTable';
 import { ResultPreview, previewKind } from './ResultPreview';
+import { ContinueWith } from './ContinueWith';
 
 type Status = 'queued' | 'processing' | 'done' | 'error';
 interface Item { id: string; file: File; status: Status; progress: number; outputs?: Output[]; info?: InspectResult; error?: string }
@@ -33,9 +37,12 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
   const [running, setRunning] = useState(false);
   const [combined, setCombined] = useState<{ outputs: Output[]; info?: InspectResult } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [rejected, setRejected] = useState<{ files: File[]; tools: Match[] } | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   // Opened from History with "Use again": start from the settings used then.
   useEffect(() => { const o = repeatOptions(); if (o) setOptions((cur) => ({ ...cur, ...o })); }, []);
+  // Opened with files from the home page or from another tool's result.
+  useHandoff((files) => add(files));
 
   if (!engine) return <Alert tone="info" title="Coming soon">This tool is not ready yet.</Alert>;
 
@@ -43,9 +50,17 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
   const minFiles = engine.mode === 'combine' ? engine.minFiles : 1;
   const maxFiles = engine.mode === 'combine' ? engine.maxFiles : undefined;
   const update = (id: string, patch: Partial<Item>) => setItems((list) => list.map((it) => (it.id === id ? { ...it, ...patch } : it)));
-  const add = (files: File[]) => {
+  const add = (incoming: File[]) => {
     setNotice(null);
     setCombined(null);
+    // Files this tool cannot open are not added: say so at once, and point to tools that can.
+    const files = incoming.filter((f) => fits(engine.accept, f) !== 'no');
+    const bad = incoming.filter((f) => fits(engine.accept, f) === 'no');
+    setRejected(null);
+    if (bad.length) {
+      import('@/lib/match').then(({ toolsFor }) => toolsFor(bad[0])).then(({ best }) => setRejected({ files: bad, tools: best.slice(0, 3) }));
+    }
+    if (!files.length) return;
     // The first file can fill in settings (a PDF's current title, a workbook's sheet names…).
     if (!items.length && files[0] && engine.prefill) {
       engine.prefill(files[0]).then((o) => setOptions((cur) => ({ ...cur, ...o }))).catch(() => { /* keep defaults */ });
@@ -194,6 +209,16 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
         )}
         <div ref={resultRef} className="runner__results">
           {notice ? <Alert tone="danger" title="Could not finish">{notice}</Alert> : null}
+          {rejected ? (
+            <Alert tone="warning" title={rejected.files.length === 1 ? `“${rejected.files[0].name}” can't be opened here` : `${rejected.files.length} files can't be opened here`}>
+              {name} opens {engine.acceptLabel}.{rejected.tools.length ? ' Try:' : ''}
+              {rejected.tools.length ? (
+                <span className="rejected__tools">
+                  {rejected.tools.map((m) => <Button key={m.tool.slug} size="sm" variant="secondary" onClick={() => openWithFiles(toolUrl(m.tool), rejected.files)}>{m.tool.name}</Button>)}
+                </span>
+              ) : null}
+            </Alert>
+          ) : null}
           {!perFile && minFiles > 1 && items.length > 0 && items.length < minFiles && !running
             ? <Alert tone="info" title={`Add at least ${minFiles} files`}>{maxFiles === 2 ? 'Add one more file to compare with.' : 'Then put them in the order you want with the arrows.'}</Alert>
             : null}
@@ -230,6 +255,9 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
                 ? `${formatBytes(doneAfter)} in total, made on this device.`
                 : <>{formatBytes(doneBefore)} → {formatBytes(doneAfter)}{doneAfter < doneBefore ? ` (${formatChange(doneBefore, doneAfter)})` : ''}</>}
             </Alert>
+          ) : null}
+          {!running && engine.mode !== 'inspect' && (combined?.outputs.length || outputs.length) ? (
+            <ContinueWith slug={slug} results={combined?.outputs.length ? combined.outputs : outputs} />
           ) : null}
           {engine.mode === 'expand' && outputs.length > 0 && (
             <section className="result-list" aria-label="Results">
