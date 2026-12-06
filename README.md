@@ -21,9 +21,12 @@ Built by [sanjeevnode](https://sanjeevnode.in) · [GitHub](https://github.com/sa
 - **Text and data (24)** and **Developer (12):** case, cleaning, sorting, counting and comparison; JSON, XML, YAML, CSV; Base64, URL and HTML entities; Markdown and HTML; regex; UUIDs, JWT, URLs, hashes, timestamps, colours; HTML, CSS, JavaScript and SQL formatters; a JSON tree viewer.
 
 Around the tools:
-- **Fast page changes:** pages are fetched (prerendered in Chrome) when you hover or touch a link, and change with a short cross-fade.
+- **Find tools for any file:** drop or pick a file on the home page. Locraft reads its first bytes to tell what it really is (and warns when the name says otherwise), then lists the formats it can become and the tools that open it. Picking one opens that tool with the file already added.
+- **Multi-step work:** "Continue with" under a result sends it straight into the next tool, so remove background → crop → compress needs no downloads in between. Tools refuse files they can't open and point to ones that can. Tool pages show "Often used next", and the home page "Recommended for you", from this browser's history.
+- **Fast page changes:** pages are fetched (prerendered in Chrome) when you hover or touch a link, and change with a short cross-fade. While the next page loads, a thin bar shows and the page can't be clicked; a slow load shows a small paper-stack figure.
 - **Installable and offline:** a web app manifest and a service worker. Pages and code you have opened stay available offline; files never pass through the service worker.
 - **Recent tools and history:** kept only in this browser (the tool, the time, the number of files and the settings, never the files or their names), with "Use again", "Clear history" and "Clear all data on this device".
+- **Anonymous counts and an admin area:** light daily counts (visitors, page views, tools used and whether they worked, device type, country, referring site, searches that found nothing), shown at `/admin` after an emailed sign-in code. The admin area can also switch a tool off while it is being fixed: visitors see a notice instead, within about a minute.
 
 How tools work:
 - **File tools handle batches:** each result downloads on its own, or all together as one ZIP. Images and text results can be previewed first.
@@ -57,7 +60,7 @@ How tools work:
 - **WebAssembly only:** `'wasm-unsafe-eval'` lets WebAssembly decoders run (HEIC, hashing, OCR, RAR and 7Z). JavaScript `eval` stays blocked.
 - **Self-hosted helper files:** pdf.js's worker, fonts and decoders, the Tesseract OCR engine and English model (about 6 MB, loaded only when OCR is used) and the libarchive worker are copied into `public/vendor` at build time (`scripts/copy-vendor.mjs`), so even they come from Locraft's own domain.
 - **Tested:** the end-to-end tests check that no page makes a request to any other site.
-- **No accounts, no cookies, no analytics** (yet). See `src/pages/privacy.astro`.
+- **Anonymous counts only:** no third-party analytics script. The browser keeps a few counts and sends them to Locraft's own `/api/collect` in one request, usually once a visit. No file, file name, typed text, IP address, cookie or ID is ever sent or stored; only daily totals are kept (13 months). Counting stops when switched off on the Privacy page, or with Do Not Track or Global Privacy Control. The only cookie is the admin's sign-in cookie. See `src/pages/privacy.astro`.
 
 ## Project structure
 
@@ -80,8 +83,14 @@ src/components/ui/          design system components (Button, ToolCard, Dropzone
 src/components/tool/        ToolRunner (each, combine, expand, inspect), TextRunner (live, two-text compare), previews, JSON tree
 src/components/custom/      hands-on editors: CropStudio, ColorPicker, PdfStudio (+ SignaturePad), FormFiller
 src/components/home/        tool browser (search, filters, favourites) and tool grids
-src/pages/                  home, /tools/[slug], /category/[slug], about, privacy, 404
-tests/unit/                 Vitest: registry, formats, text engines, page lists, archives, Milestone 3 helpers
+src/components/admin/       /admin: sign-in, insights (small SVG charts), tool switches
+src/lib/                    history, favourites, file handoff between tools, file matching, stats queue, tool switches
+src/pages/                  home, /tools/[slug], /category/[slug], about, privacy, history, admin, offline, 404, sw.js
+api/index.js                the only server code: one Vercel function for /api/* (counts, tool switches, admin sign-in)
+api/_lib/                   Upstash REST client, counting, sessions and codes, Brevo email, generated tool list
+scripts/serve.mjs           serves dist/ like Vercel (clean URLs, vercel.json headers) with the /api function
+tests/unit/                 Vitest: registry, formats, text engines, page lists, archives, finder, api
+tests/mocks/services.mjs    stand-ins for Upstash and Brevo, used by unit and browser tests
 tests/e2e/run.mjs           real browser: real files in, outputs checked (suites in tests/e2e/suites/)
 ```
 
@@ -97,8 +106,10 @@ npm run dev
 
 Other scripts:
 - `npm run build`: builds the static site into `dist/`.
+- `npm run serve`: serves the build the way Vercel does, with the `/api` function. For the admin area, copy `.env.example` to `.env` and fill it in (`npm run dev` reads it too).
 - `npm test`: unit tests.
-- `npm run test:e2e`: browser tests against the built site. Run `npm run build` first. On a new machine, run `npx playwright install chromium` once. `SUITE=pdf npm run test:e2e` runs one suite (`image`, `pdf`, `docs` or `more`).
+- `npm run test:e2e`: browser tests against the built site, with stand-ins for Upstash and Brevo. Run `npm run build` first. On a new machine, run `npx playwright install chromium` once. `SUITE=pdf npm run test:e2e` runs one suite (`image`, `pdf`, `docs`, `more`, `flow` or `admin`).
+- After adding a tool, run `UPDATE_CATALOG=1 npx vitest run catalog` so the API accepts its name.
 - `npm run tokens`: regenerates `src/styles/tokens.css` after editing `design/tokens.json`.
 
 ## Adding a tool
@@ -114,12 +125,16 @@ Other scripts:
 
 1. In Vercel, choose **Add New → Project** and import `sanjeevnode/locraft`. The Astro framework is detected automatically.
    - Live address: `https://locraft.sanjeevnode.in`. In **Settings → Domains**, add it, then add the DNS record Vercel shows (a `CNAME` for `locraft`) at the domain's registrar.
-2. Under **Settings → Environment Variables**, set `SITE_URL` to the real address, with `https://` and no trailing slash (`https://locraft.sanjeevnode.in`). The sitemap, canonical links and link previews use it, and builds without it fall back to that address. It is the only variable the site needs today.
+2. Under **Settings → Environment Variables**, set:
+   - `SITE_URL`: the real address, with `https://` and no trailing slash (`https://locraft.sanjeevnode.in`). The sitemap, canonical links and link previews use it; builds without it fall back to that address.
+   - For counts and `/admin`: `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (or the `KV_REST_API_*` pair the Vercel Marketplace adds), `ADMIN_EMAILS`, `BREVO_API_KEY`, `MAIL_FROM` and `SESSION_SECRET` (32+ random characters). See `.env.example`. Without them the tools still work, nothing is counted, and `/admin` lists what is missing.
+   - The free plans are enough: the counts cost one function call and a few database commands per visit, and the tool-switch list is cached by Vercel's CDN.
    - `vercel.json` sets the build command to `npm run build`, which also copies the pdf.js, OCR and archive engine files into `public/vendor`. Do not change it to `astro build`.
    - Node 22.23.4 or newer is needed (set in `package.json`).
 3. Vercel deploys a preview for every branch. Merging to the production branch (usually `main`) updates the live site.
 
 ## Roadmap
 
-- **Anonymous usage counts and the admin dashboard** (`/admin`, email one-time code via Brevo). See the planning docs: [project-docs/Locraft](https://github.com/sanjeevnode/project-docs/tree/claude/laughing-turing-czl7m7/Locraft).
+Planning docs: [project-docs/Locraft](https://github.com/sanjeevnode/project-docs/tree/claude/laughing-turing-czl7m7/Locraft).
+
 - **Later:** automatic background removal for complex photos and an HD upscaler (both need a downloadable AI model), more OCR languages, Unicode fonts for non-Latin text in generated PDFs.

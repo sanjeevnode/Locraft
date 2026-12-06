@@ -6,6 +6,7 @@ import { messageFor } from '@/engines/errors';
 import type { FormFieldInfo } from '@/engines/pdfedit';
 import { downloadBlob } from '@/lib/download';
 import { recordUse } from '@/lib/history';
+import { countRun } from '@/lib/stats';
 import { useHandoff } from '@/lib/handoff';
 import { baseName, formatBytes } from '@/lib/format';
 import { SingleFile, Studio } from './shared';
@@ -38,7 +39,7 @@ export default function FormFiller({ slug, name }: { slug: string; name: string 
     if (!file) return;
     setBusy(true); setError(null);
     try { setResult(await (await import('@/engines/pdfedit')).fillForm(file, values, flatten)); recordUse(slug, 1); }
-    catch (e) { setError(messageFor(e).message); }
+    catch (e) { setError(messageFor(e).message); countRun(slug, 0, 1); }
     setBusy(false);
   }
 

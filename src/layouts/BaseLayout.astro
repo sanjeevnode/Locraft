@@ -16,8 +16,12 @@ interface Props {
   /** Keep the page out of search results (the 404 page). */
   noindex?: boolean;
   image?: string;
+  /** The tool on this page, so it can show a notice if an admin has switched it off. */
+  tool?: string;
+  /** The page name for the anonymous counts ("/404"), or false not to count this page at all. */
+  stats?: string | false;
 }
-const { title, description = SITE.description, active = 'none', tabbar = true, headerSearch = true, noindex = false, image = '/og.png' } = Astro.props;
+const { title, description = SITE.description, active = 'none', tabbar = true, headerSearch = true, noindex = false, image = '/og.png', tool, stats } = Astro.props;
 // The browser tab shows just "Locraft" on the home page; tool pages keep a descriptive title for search.
 const fullTitle = title ? `${title} · ${SITE.name}` : SITE.name;
 // Link previews keep the tagline.
@@ -64,7 +68,7 @@ const tabs = [
 ] as const;
 ---
 <!doctype html>
-<html lang="en" data-app-title={appTitle}>
+<html lang="en" data-app-title={appTitle} data-tool={tool} data-stats={stats === false ? 'off' : stats}>
   <head>
     <meta charset="utf-8" />
     {import.meta.env.PROD && <meta http-equiv="Content-Security-Policy" content={csp} />}
@@ -185,6 +189,8 @@ const tabs = [
     <div class="nav-blocker" aria-hidden="true"><svg class="nav-blocker__figure" viewBox="0 0 56 56" width="88" height="88" aria-hidden="true"><g class="nav-sheet nav-sheet--3"><path class="nav-sheet__body" d="M25.4 28.5L44.45 39.5V41.5L30.6 49.5L11.55 38.5V36.5Z"/><path class="nav-sheet__edge" d="M11.55 36.5V38.5L30.6 49.5L44.45 41.5V39.5M30.6 47.5V49.5"/><path class="nav-sheet__top" d="M25.4 28.5L44.45 39.5L30.6 47.5L11.55 36.5Z"/></g><g class="nav-sheet nav-sheet--2"><path class="nav-sheet__body" d="M25.4 21.0L44.45 32.0V34.0L30.6 42.0L11.55 31.0V29.0Z"/><path class="nav-sheet__edge" d="M11.55 29.0V31.0L30.6 42.0L44.45 34.0V32.0M30.6 40.0V42.0"/><path class="nav-sheet__top" d="M25.4 21.0L44.45 32.0L30.6 40.0L11.55 29.0Z"/></g><g class="nav-sheet nav-sheet--1"><path class="nav-sheet__body" d="M25.4 13.5L44.45 24.5V26.5L30.6 34.5L11.55 23.5V21.5Z"/><path class="nav-sheet__edge" d="M11.55 21.5V23.5L30.6 34.5L44.45 26.5V24.5M30.6 32.5V34.5"/><path class="nav-sheet__top" d="M25.4 13.5L44.45 24.5L30.6 32.5L11.55 21.5Z"/><path class="nav-sheet__ink" d="M24.54 18.0L34.06 23.5M21.07 20.0L27.13 23.5"/></g></svg></div>
     <script>
       import { prefetch } from 'astro:prefetch';
+      import { startStats } from '@/lib/stats';
+      import { applyFlags } from '@/lib/flags';
 
       // From the click until the next page appears: a thin bar at the top, and a cover over the page
       // so nothing else can be clicked meanwhile. The cover dims, with a spinner, only if the wait is long.
@@ -207,6 +213,9 @@ const tabs = [
       });
       document.addEventListener('submit', (e) => { if (!e.defaultPrevented) setTimeout(() => { if (!e.defaultPrevented) loading(true); }, 0); });
       addEventListener('pageshow', () => loading(false)); // also when coming back from the back/forward cache
+      // Anonymous counts (see the Privacy page) and tools an admin has switched off.
+      if (root.dataset.stats !== 'off') startStats(root.dataset.stats || location.pathname);
+      applyFlags();
       // The installed app shows only the page name in its title bar.
       if (matchMedia('(display-mode: standalone)').matches && root.dataset.appTitle) document.title = root.dataset.appTitle;
       // Phones have no hover: start fetching a page the moment a finger touches its link.

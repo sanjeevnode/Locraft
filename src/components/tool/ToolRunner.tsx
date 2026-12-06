@@ -8,6 +8,7 @@ import { defaultOptions, engineFor, type InspectResult, type Options, type Outpu
 import { messageFor } from '@/engines/errors';
 import { downloadBlob } from '@/lib/download';
 import { recordUse, repeatOptions } from '@/lib/history';
+import { countRun } from '@/lib/stats';
 import { openWithFiles, useHandoff } from '@/lib/handoff';
 import { fits, type Match } from '@/lib/match';
 import { toolUrl } from '@/tools/registry';
@@ -109,9 +110,10 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
       } catch (err) {
         setItems((list) => list.map((it) => ({ ...it, status: 'queued', progress: 0 })));
         setNotice(messageFor(err).message);
+        countRun(slug, 0, items.length);
       }
     } else {
-      let ok = 0;
+      let ok = 0, failed = 0;
       for (const it of pending) {
         update(it.id, { status: 'processing', progress: 5, error: undefined });
         try {
@@ -126,9 +128,11 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
           }
         } catch (err) {
           update(it.id, { status: 'error', error: messageFor(err).message });
+          failed++;
         }
       }
       if (ok) recordUse(slug, ok, options);
+      countRun(slug, 0, failed);
     }
     setRunning(false);
     requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));

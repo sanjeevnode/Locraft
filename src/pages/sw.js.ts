@@ -37,7 +37,8 @@ const cacheFirst = async (req, name) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // The admin area and the API always go straight to the network, never into a cache.
+  if (req.method !== 'GET' || url.origin !== location.origin || /^\\/(admin|api)(\\/|$)/.test(url.pathname)) return;
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
       try {
