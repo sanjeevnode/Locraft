@@ -11,8 +11,12 @@ export default defineConfig({
   output: 'static',
   trailingSlash: 'never',
   build: { format: 'file' },
+  // Fetch the next page before the click: on hover or focus by default, and on touch (see BaseLayout).
+  prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
+  // In Chrome and Edge, prefetching prerenders the page (Speculation Rules), so opening it is near-instant.
+  experimental: { clientPrerender: true },
   integrations: [
     react(),
-    sitemap({ filter: (page) => !page.includes('/admin') }),
+    sitemap({ filter: (page) => !/\/(admin|offline|history)\b/.test(page) }),
   ],
 });

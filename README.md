@@ -20,6 +20,11 @@ Built by [sanjeevnode](https://sanjeevnode.in) · [GitHub](https://github.com/sa
 - **Archive and file (16):** ZIP, RAR, 7Z, TAR and GZIP; compress, split, merge, rename, hash, checksum, size, MIME and format detection.
 - **Text and data (24)** and **Developer (12):** case, cleaning, sorting, counting and comparison; JSON, XML, YAML, CSV; Base64, URL and HTML entities; Markdown and HTML; regex; UUIDs, JWT, URLs, hashes, timestamps, colours; HTML, CSS, JavaScript and SQL formatters; a JSON tree viewer.
 
+Around the tools:
+- **Fast page changes:** pages are fetched (prerendered in Chrome) when you hover or touch a link, and change with a short cross-fade.
+- **Installable and offline:** a web app manifest and a service worker. Pages and code you have opened stay available offline; files never pass through the service worker.
+- **Recent tools and history:** kept only in this browser (the tool, the time, the number of files and the settings, never the files or their names), with "Use again", "Clear history" and "Clear all data on this device".
+
 How tools work:
 - **File tools handle batches:** each result downloads on its own, or all together as one ZIP. Images and text results can be previewed first.
 - **Hands-on tools** (cropper, colour picker, PDF editor, signer, redactor, form filler) have their own editors.
@@ -116,6 +121,5 @@ Other scripts:
 
 ## Roadmap
 
-- **Installable app and offline use** (PWA).
 - **Anonymous usage counts and the admin dashboard** (`/admin`, email one-time code via Brevo). See the planning docs: [project-docs/Locraft](https://github.com/sanjeevnode/project-docs/tree/claude/laughing-turing-czl7m7/Locraft).
 - **Later:** automatic background removal for complex photos and an HD upscaler (both need a downloadable AI model), more OCR languages, Unicode fonts for non-Latin text in generated PDFs.

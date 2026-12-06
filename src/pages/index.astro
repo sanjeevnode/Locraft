@@ -2,6 +2,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ToolBrowser from '@/components/home/ToolBrowser';
 import ToolGrid from '@/components/home/ToolGrid';
+import RecentTools from '@/components/home/RecentTools';
 import { SearchField } from '@/components/ui/SearchField';
 import { CATEGORIES, POPULAR, TOOLS, categoryUrl, tileUrl, toolsIn } from '@/tools/registry';
 ---
@@ -13,8 +14,9 @@ import { CATEGORIES, POPULAR, TOOLS, categoryUrl, tileUrl, toolsIn } from '@/too
         <h1 class="h-hero" style="margin-top: var(--space-3)">Every file tool, <em>on your device</em></h1>
         <p class="lead">Convert, compress and edit images, PDFs and documents right in your browser. Your files never leave your device.</p>
         <form action="/#tools" method="get" role="search" id="hero-search">
-          <SearchField size="lg" name="q" id="hero-q" shortcut="/" label="Search tools" placeholder='Search tools, like "jpg to png" or "merge pdf"' />
+          <SearchField size="lg" name="q" id="hero-q" shortcut="/" label="Search tools" placeholder='Try "heic" or "merge pdf"' />
         </form>
+        <RecentTools client:load />
       </div>
       <nav class="cat-cards" aria-label="Categories">
         {CATEGORIES.map((c) => (

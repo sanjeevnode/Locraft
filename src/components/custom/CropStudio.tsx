@@ -7,6 +7,7 @@ import { col, num, sel, seg, tog, rng, type OptionSpec, type Options, defaultOpt
 import { ACCEPT } from '@/engines/kit';
 import { messageFor } from '@/engines/errors';
 import { downloadBlob } from '@/lib/download';
+import { recordUse } from '@/lib/history';
 import { baseName, formatBytes } from '@/lib/format';
 import { CanvasView, ErrorNote, SingleFile, Studio, useImageCanvas } from './shared';
 
@@ -232,7 +233,7 @@ export default function CropStudio({ slug, name }: { slug: string; name: string 
   async function make() {
     if (!canvas || !rect || !file) return;
     setBusy(true); setNotice(null);
-    try { setResults(await render(mode, canvas, rect, options, file)); }
+    try { setResults(await render(mode, canvas, rect, options, file)); recordUse(slug, 1, options); }
     catch (e) { setNotice(messageFor(e).message); }
     setBusy(false);
   }

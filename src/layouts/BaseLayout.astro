@@ -8,7 +8,7 @@ interface Props {
   title?: string;
   description?: string;
   /** Which tab is active in the header and mobile tab bar. */
-  active?: 'home' | 'tools' | 'favourites' | 'about' | 'none';
+  active?: 'home' | 'tools' | 'favourites' | 'about' | 'history' | 'none';
   /** Tool pages hide the tab bar so their action bar can sit at the bottom. */
   tabbar?: boolean;
   /** The header search box. The home page has its own, so it hides this one. */
@@ -55,7 +55,7 @@ const tabs = [
   { id: 'home', href: '/', label: 'Home', icon: 'home' },
   { id: 'tools', href: '/#tools', label: 'Tools', icon: 'grid' },
   { id: 'favourites', href: '/?show=favourites#tools', label: 'Favourites', icon: 'star' },
-  { id: 'about', href: '/about', label: 'About', icon: 'info' },
+  { id: 'history', href: '/history', label: 'History', icon: 'clock' },
 ] as const;
 ---
 <!doctype html>
@@ -68,9 +68,16 @@ const tabs = [
     <meta name="description" content={description} />
     <meta name="author" content={SITE.creator.handle} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32 48x48" />
+    <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#2b2b31" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#faf9fb" media="(prefers-color-scheme: light)" />
+    <meta name="apple-mobile-web-app-title" content="Locraft" />
     <link rel="preload" href="/fonts/InstrumentSans-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/BricolageGrotesque-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/InstrumentSerif-Italic.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="theme-color" content="#222227" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#efedf1" media="(prefers-color-scheme: light)" />
     <meta property="og:type" content="website" />
@@ -84,6 +91,8 @@ const tabs = [
     <script is:inline>
       (function () {
         try {
+          // Reserve room for the "Recent" row before it is drawn, so the page does not jump.
+          try { if ((localStorage.getItem('locraft-history') || '[]').length > 2) document.documentElement.setAttribute('data-history', ''); } catch (e) {}
           var t = localStorage.getItem('locraft-theme');
           if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
           document.documentElement.dataset.theme = t;
@@ -98,9 +107,9 @@ const tabs = [
         <a class="wordmark" href="/" aria-label="Locraft home">Locraft</a>
         <nav class="nav" aria-label="Main">
           <a href="/#tools" aria-current={active === 'tools' ? 'page' : undefined}>Tools</a>
-          <a href="/category/image">Image</a>
-          <a href="/category/pdf">PDF</a>
-          <a href="/about" aria-current={active === 'about' ? 'page' : undefined}>About</a>
+          <a data-astro-prefetch="viewport" href="/category/image">Image</a>
+          <a data-astro-prefetch="viewport" href="/category/pdf">PDF</a>
+          <a data-astro-prefetch="viewport" href="/about" aria-current={active === 'about' ? 'page' : undefined}>About</a>
         </nav>
         {headerSearch && <form class="header-search" action="/" method="get" role="search">
           <div class="lc-search">
@@ -139,6 +148,7 @@ const tabs = [
         </div>
         <nav class="footer-links" aria-label="Footer">
           <a href="/about">About</a>
+          <a href="/history">History</a>
           <a href="/privacy">Privacy</a>
           <a href="/#tools">All tools</a>
           <a href={SITE.requestToolUrl}>Request a tool</a>
@@ -149,7 +159,7 @@ const tabs = [
     {tabbar && (
       <nav class="tabbar" aria-label="Sections">
         {tabs.map((t) => (
-          <a href={t.href} aria-current={active === t.id ? 'page' : undefined}>
+          <a href={t.href} data-astro-prefetch="viewport" aria-current={active === t.id ? 'page' : undefined}>
             <Icon name={t.icon} size={24} />
             {t.label}
           </a>
@@ -158,6 +168,18 @@ const tabs = [
     )}
 
     <script>
+      import { prefetch } from 'astro:prefetch';
+      // Phones have no hover: start fetching a page the moment a finger touches its link.
+      document.addEventListener('touchstart', (e) => {
+        const a = (e.target as HTMLElement).closest?.('a[href]') as HTMLAnchorElement | null;
+        if (a && a.origin === location.origin && !a.hash && !a.hasAttribute('download')) prefetch(a.href, { ignoreSlowConnection: true });
+      }, { passive: true });
+
+      // Installable and offline: the service worker keeps pages and code (never files) for use without a connection.
+      if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+        addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* private mode or blocked */ }); });
+      }
+
       // Theme toggle: remembers the choice in this browser.
       document.querySelectorAll<HTMLButtonElement>('.theme-toggle').forEach((btn) => {
         btn.addEventListener('click', () => {
