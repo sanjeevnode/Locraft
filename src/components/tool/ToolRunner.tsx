@@ -158,7 +158,7 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
     primary = <Button variant="primary" size="lg" block disabled>Working…</Button>;
   } else if (!perFile && combined?.outputs.length === 1) {
     const out = combined.outputs[0];
-    primary = <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(out.blob, out.name)}>Download {out.name}</Button>;
+    primary = <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(out.blob, out.name)}>Download</Button>;
   } else if (!perFile && combined && combined.outputs.length > 1) {
     primary = <Button variant="primary" size="lg" block icon="download" onClick={() => zipAndDownload(combined.outputs, `locraft-${slug}.zip`)}>Download all (ZIP)</Button>;
   } else if (!perFile && combined) {
@@ -168,7 +168,7 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
   } else if (perFile && pending.length === 0 && outputs.length > 1) {
     primary = <Button variant="primary" size="lg" block icon="download" onClick={downloadAll}>Download all (ZIP)</Button>;
   } else if (perFile && pending.length === 0 && outputs.length === 1) {
-    primary = <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(outputs[0].blob, outputs[0].name)}>Download {outputs[0].name}</Button>;
+    primary = <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(outputs[0].blob, outputs[0].name)}>Download</Button>;
   } else {
     primary = <Button variant="primary" size="lg" block disabled={!canRun} onClick={run} iconRight="arrow-right">{action}</Button>;
   }
@@ -229,8 +229,7 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
           {combined?.info ? <InfoTable info={combined.info} /> : null}
           {combined?.outputs.length === 1 ? (
             <>
-              <Alert tone="success" title={`${combined.outputs[0].name} is ready`}
-                action={<Button size="sm" variant="secondary" icon="download" onClick={() => downloadBlob(combined.outputs[0].blob, combined.outputs[0].name)}>Download</Button>}>
+              <Alert tone="success" title={`${combined.outputs[0].name} is ready`}>
                 {formatBytes(combined.outputs[0].blob.size)} · made from {items.length} {items.length === 1 ? 'file' : 'files'} on this device.
               </Alert>
               {previewKind(combined.outputs[0].blob, combined.outputs[0].name) ? <ResultPreview blob={combined.outputs[0].blob} name={combined.outputs[0].name} /> : null}
@@ -251,9 +250,6 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
             <Alert
               tone={failed ? 'warning' : 'success'}
               title={`${outputs.length} ${outputs.length === 1 ? unit : `${unit}s`} ready${failed ? `, ${failed} failed` : ''}`}
-              action={outputs.length > 1
-                ? <Button size="sm" variant="secondary" icon="download" onClick={downloadAll}>Download all (ZIP)</Button>
-                : <Button size="sm" variant="secondary" icon="download" onClick={() => downloadBlob(outputs[0].blob, outputs[0].name)}>Download</Button>}
             >
               {engine.mode === 'expand'
                 ? `${formatBytes(doneAfter)} in total, made on this device.`

@@ -51,7 +51,7 @@ export function FileItem({ name, size, format = 'FILE', status = 'queued', progr
       <div className="lc-file__actions">
         {onMoveUp ? <IconButton icon="arrow-up" label={`Move ${name} up`} size="sm" onClick={onMoveUp} /> : null}
         {onMoveDown ? <IconButton icon="arrow-down" label={`Move ${name} down`} size="sm" onClick={onMoveDown} /> : null}
-        {status === 'done' && onDownload ? <Button size="sm" variant="secondary" icon="download" onClick={onDownload}>Download</Button> : null}
+        {status === 'done' && onDownload ? <IconButton icon="download" label={`Download ${name}`} onClick={onDownload} /> : null}
         {status === 'error' && onRetry ? <Button size="sm" variant="ghost" icon="refresh" onClick={onRetry}>Retry</Button> : null}
         {onRemove ? <IconButton icon="x" label={`${status === 'processing' ? 'Cancel' : 'Remove'} ${name}`} onClick={onRemove} /> : null}
       </div>

@@ -13,7 +13,7 @@ async function pdfText(bytes) {
 }
 
 export default async function pdfSuite(t) {
-  const { test, assert, page, base, download, makePdf, fixture } = t;
+  const { test, assert, page, base, download, downloadNamed, makePdf, fixture } = t;
   const pdfFile = async (n = 3, name = 'report.pdf') => ({ name, mimeType: 'application/pdf', buffer: await makePdf(n) });
   const asFile = (bytes, name) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
   const done = (n = 0, timeout = 30000) => page.locator('[data-status="done"]').nth(n).waitFor({ timeout });
@@ -208,7 +208,7 @@ export default async function pdfSuite(t) {
     await page.mouse.up();
     assert(await page.locator('.pobj--whiteout').count() === 1, 'whiteout drawn');
     await page.getByRole('button', { name: 'Save PDF' }).first().click();
-    const out = await download(page, () => page.getByRole('button', { name: /Download report-edited\.pdf/ }).first().click());
+    const out = await downloadNamed(page, /report-edited\.pdf/);
     assert((await pdfText(out.bytes)).pages[0].includes('Signed off'), 'text added');
   });
 
@@ -230,7 +230,7 @@ export default async function pdfSuite(t) {
     await overlay.click({ position: { x: box.width * 0.5, y: box.height * 0.7 } });
     await page.locator('.pobj--image').waitFor();
     await page.getByRole('button', { name: 'Save signed PDF' }).first().click();
-    const out = await download(page, () => page.getByRole('button', { name: /Download report-signed\.pdf/ }).first().click());
+    const out = await downloadNamed(page, /report-signed\.pdf/);
     const pdf = await PDFDocument.load(out.bytes);
     const xobjects = pdf.getPage(0).node.Resources().lookup(PDFName.of('XObject'));
     assert(xobjects && xobjects.keys().length >= 1, 'signature image embedded');
@@ -249,7 +249,7 @@ export default async function pdfSuite(t) {
     await page.getByRole('button', { name: 'Find', exact: true }).click();
     await page.locator('.pobj--redact').first().waitFor();
     await page.getByRole('button', { name: /Redact 1 area/ }).first().click();
-    const out = await download(page, () => page.getByRole('button', { name: /Download contact-redacted\.pdf/ }).first().click());
+    const out = await downloadNamed(page, /contact-redacted\.pdf/);
     const text = await pdfText(out.bytes);
     assert(!text.pages[0].includes('jane') && text.pages[1].includes('Second page stays text'), JSON.stringify(text.pages));
   });
@@ -267,7 +267,7 @@ export default async function pdfSuite(t) {
     await page.locator('#ff-agree').check();
     await page.locator('#ff-country').selectOption('Japan');
     await page.getByRole('button', { name: 'Save filled PDF' }).first().click();
-    const out = await download(page, () => page.getByRole('button', { name: /Download form-filled\.pdf/ }).first().click());
+    const out = await downloadNamed(page, /form-filled\.pdf/);
     const f2 = (await PDFDocument.load(out.bytes)).getForm();
     assert(f2.getTextField('full_name').getText() === 'Ada Lovelace' && f2.getCheckBox('agree').isChecked() && f2.getDropdown('country').getSelected()[0] === 'Japan', 'values saved');
   });

@@ -46,7 +46,7 @@ export default function FormFiller({ slug, name }: { slug: string; name: string 
   const outName = file ? `${baseName(file.name)}-filled.pdf` : 'filled.pdf';
   const set = (n: string, v: string | boolean) => setValues((cur) => ({ ...cur, [n]: v }));
   const primary = result
-    ? <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(result, outName)}>Download {outName}</Button>
+    ? <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(result, outName)}>Download</Button>
     : <Button variant="primary" size="lg" block disabled={!fields?.length || busy} onClick={save} iconRight="arrow-right">{busy ? 'Working…' : 'Save filled PDF'}</Button>;
 
   let lastPage = -1;
@@ -87,7 +87,7 @@ export default function FormFiller({ slug, name }: { slug: string; name: string 
           })}
         </form>
       ) : null}
-      {result ? <Alert tone="success" title={`${outName} is ready`} action={<Button size="sm" variant="secondary" icon="download" onClick={() => downloadBlob(result, outName)}>Download</Button>}>{formatBytes(result.size)} · filled in on this device.</Alert> : null}
+      {result ? <Alert tone="success" title={`${outName} is ready`}>{formatBytes(result.size)} · filled in on this device.</Alert> : null}
       {result ? <ContinueWith slug={slug} results={[{ blob: result, name: outName }]} /> : null}
     </div>
   );

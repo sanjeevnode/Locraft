@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 import { Field } from '@/components/tool/Field';
 import { ResultPreview } from '@/components/tool/ResultPreview';
 import { ContinueWith } from '@/components/tool/ContinueWith';
@@ -243,7 +244,7 @@ export default function CropStudio({ slug, name }: { slug: string; name: string 
   }
 
   const primary = results
-    ? <Button variant="primary" size="lg" block icon="download" onClick={() => results.forEach((r, i) => setTimeout(() => downloadBlob(r.blob, r.name), i * 400))}>{results.length > 1 ? `Download ${results.length} files` : `Download ${results[0].name}`}</Button>
+    ? <Button variant="primary" size="lg" block icon="download" onClick={() => results.forEach((r, i) => setTimeout(() => downloadBlob(r.blob, r.name), i * 400))}>{results.length > 1 ? 'Download all' : 'Download'}</Button>
     : <Button variant="primary" size="lg" block disabled={!canvas || busy} onClick={make} iconRight="arrow-right">{busy ? 'Working…' : mode === 'image-cropper' ? 'Crop image' : mode === 'passport-photo-maker' ? 'Make passport photo' : 'Make profile picture'}</Button>;
 
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
@@ -287,7 +288,7 @@ export default function CropStudio({ slug, name }: { slug: string; name: string 
           {results.map((r) => (
             <div key={r.name} className="file-entry">
               <ResultPreview blob={r.blob} name={r.name} />
-              <div className="preview__actions"><Button size="sm" variant="secondary" icon="download" onClick={() => downloadBlob(r.blob, r.name)}>{r.name} · {formatBytes(r.blob.size)}</Button></div>
+              <div className="preview__actions"><span className="preview__name">{r.name} · {formatBytes(r.blob.size)}</span><IconButton icon="download" label={`Download ${r.name}`} onClick={() => downloadBlob(r.blob, r.name)} /></div>
             </div>
           ))}
           <ContinueWith slug={slug} results={results} />

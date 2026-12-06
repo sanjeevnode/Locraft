@@ -122,7 +122,8 @@ export default function TextRunner({ slug, name }: { slug: string; name: string 
             <div className="result-file">
               {result.file.blob.type.startsWith('image/') ? <ResultPreview blob={result.file.blob} name={result.file.name} as="image" /> : null}
               <div className="preview__actions">
-                <Button variant="primary" icon="download" onClick={() => downloadBlob(result.file!.blob, result.file!.name)}>Download {result.file.name} · {formatBytes(result.file.blob.size)}</Button>
+                <span className="preview__name">{result.file.name} · {formatBytes(result.file.blob.size)}</span>
+                <Button variant="primary" icon="download" onClick={() => downloadBlob(result.file!.blob, result.file!.name)}>Download</Button>
               </div>
             </div>
           ) : null}

@@ -2,7 +2,7 @@
 import QRCode from 'qrcode';
 
 export default async function imageSuite(t) {
-  const { test, assert, page, base, uploadAndRun, download, png, png2, fixture, pngSize } = t;
+  const { test, assert, page, base, uploadAndRun, download, downloadNamed, png, png2, fixture, pngSize } = t;
   const done = (n = 0, timeout = 20000) => page.locator('[data-status="done"]').nth(n).waitFor({ timeout });
   const fileDownload = () => download(page, () => page.locator('.lc-file').getByRole('button', { name: 'Download' }).first().click());
   /** Reads pixels of the first preview image on the page: [r, g, b, a] at fractional x, y. */
@@ -75,7 +75,7 @@ export default async function imageSuite(t) {
   await test('Base64 to Image decodes a data URL', async () => {
     await page.goto(`${base}/tools/base64-to-image`);
     await page.getByRole('button', { name: 'Try an example' }).click();
-    const out = await download(page, () => page.getByRole('button', { name: /Download image\.png/ }).click());
+    const out = await downloadNamed(page, /image\.png/);
     assert(out.bytes[0] === 0x89 && out.bytes[1] === 0x50, 'PNG signature');
   });
 
@@ -121,16 +121,16 @@ export default async function imageSuite(t) {
     await page.locator('.inspect__note').waitFor({ timeout: 15000 });
     const text = await page.locator('.inspect').textContent();
     assert(text.includes('Pixels that differ') && text.includes('scaled to match'), text);
-    const out = await download(page, () => page.getByRole('button', { name: /Download difference-/ }).first().click());
+    const out = await downloadNamed(page, /difference-/);
     assert(out.bytes[0] === 0x89, 'PNG');
   });
 
   await test('Image Collage Maker and Image Joiner lay out images', async () => {
     await uploadAndRun(page, 'image-collage-maker', [png, png2, png], /Make a collage from 3 images/);
-    let out = await download(page, () => page.getByRole('button', { name: 'Download collage.png' }).first().click());
+    let out = await downloadNamed(page, 'collage.png');
     assert(pngSize(out.bytes).width === 2400, `collage width ${pngSize(out.bytes).width}`);
     await uploadAndRun(page, 'image-joiner', [png, png2], /Join 2 images/);
-    out = await download(page, () => page.getByRole('button', { name: 'Download joined.png' }).first().click());
+    out = await downloadNamed(page, 'joined.png');
     const s = pngSize(out.bytes);
     assert(s.width === 333 && s.height === 100, `joined ${s.width}×${s.height}`);
   });
@@ -160,7 +160,7 @@ export default async function imageSuite(t) {
     assert((await page.locator('.kv').textContent()).includes('https://locraft.sanjeevnode.in/tools'), 'decoded content');
     await page.goto(`${base}/tools/qr-code-generator`);
     await page.locator('.text-panels textarea').first().fill('hello locraft');
-    const out = await download(page, () => page.getByRole('button', { name: /Download qr-code\.png/ }).click());
+    const out = await downloadNamed(page, /qr-code\.png/);
     assert(out.bytes[0] === 0x89 && pngSize(out.bytes).width === 512, 'PNG 512');
   });
 
@@ -171,7 +171,7 @@ export default async function imageSuite(t) {
     await page.locator('.crop__box').focus();
     await page.keyboard.press('ArrowLeft');
     await page.getByRole('button', { name: 'Crop image' }).first().click();
-    const out = await download(page, () => page.getByRole('button', { name: /Download photo-cropped\.png/ }).first().click());
+    const out = await downloadNamed(page, /photo-cropped\.png/);
     const s = pngSize(out.bytes);
     assert(s.width === 320 && s.height === 240, `cropped ${s.width}×${s.height}`);
   });
@@ -180,15 +180,15 @@ export default async function imageSuite(t) {
     await page.goto(`${base}/tools/profile-picture-maker`);
     await page.locator('[data-testid="file-input"]').setInputFiles([png]);
     await page.getByRole('button', { name: 'Make profile picture' }).first().click();
-    let out = await download(page, () => page.getByRole('button', { name: /Download photo-profile\.png/ }).first().click());
+    let out = await downloadNamed(page, /photo-profile\.png/);
     assert(pngSize(out.bytes).width === 512 && pngSize(out.bytes).height === 512, 'profile 512');
     await page.goto(`${base}/tools/passport-photo-maker`);
     await page.locator('[data-testid="file-input"]').setInputFiles([png]);
     await page.getByRole('button', { name: 'Make passport photo' }).first().click();
-    await page.getByRole('button', { name: 'Download 2 files' }).first().waitFor();
-    const names = await page.locator('.result-list .lc-btn').allTextContents();
+    await page.getByRole('button', { name: 'Download all', exact: true }).first().waitFor();
+    const names = await page.locator('.result-list .preview__name').allTextContents();
     assert(names.some((n) => n.includes('passport-photo-51x51mm.jpg')) && names.some((n) => n.includes('passport-sheet-6x4in')), names.join(' | '));
-    out = await download(page, () => page.getByRole('button', { name: /passport-photo-51x51mm\.jpg/ }).click());
+    out = await download(page, () => page.getByRole('button', { name: /Download passport-photo-51x51mm\.jpg/ }).click());
     const sof = out.bytes.indexOf(Buffer.from([0xff, 0xc0]));
     assert(out.bytes.readUInt16BE(sof + 5) === 602 && out.bytes.readUInt16BE(sof + 7) === 602, 'passport photo is 2 × 2 in at 300 DPI');
   });

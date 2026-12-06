@@ -74,6 +74,12 @@ async function download(page, trigger) {
   await dl.saveAs(path);
   return { name: dl.suggestedFilename(), bytes: readFileSync(path) };
 }
+/** Clicks the main "Download" button (it shows no file name) and checks the name the file is saved with. */
+async function downloadNamed(page, expected) {
+  const out = await download(page, () => page.getByRole('button', { name: 'Download', exact: true }).first().click());
+  assert(typeof expected === 'string' ? out.name === expected : expected.test(out.name), `saved as ${out.name}`);
+  return out;
+}
 
 // ---------- run ----------
 // The built site, served the way Vercel serves it, with the /api function talking to stand-ins
@@ -172,7 +178,7 @@ await test('PDF Merger joins pages in order', async () => {
   const b = { name: 'b.pdf', mimeType: 'application/pdf', buffer: await makePdf(2) };
   await uploadAndRun(page, 'pdf-merger', [a, b], /Merge 2 PDFs/);
   await page.getByText('merged.pdf is ready').waitFor({ timeout: 15000 });
-  const out = await download(page, () => page.locator('.lc-alert').getByRole('button', { name: 'Download' }).click());
+  const out = await download(page, () => page.getByRole('button', { name: 'Download', exact: true }).first().click());
   const merged = await PDFDocument.load(out.bytes);
   assert(merged.getPageCount() === 3, `pages ${merged.getPageCount()}`);
 });
@@ -180,7 +186,7 @@ await test('PDF Merger joins pages in order', async () => {
 await test('Image to PDF makes one page per image', async () => {
   await uploadAndRun(page, 'image-to-pdf', [png, png2], /Create PDF from 2 images/);
   await page.getByText('images.pdf is ready').waitFor({ timeout: 15000 });
-  const out = await download(page, () => page.locator('.lc-alert').getByRole('button', { name: 'Download' }).click());
+  const out = await download(page, () => page.getByRole('button', { name: 'Download', exact: true }).first().click());
   const pdf = await PDFDocument.load(out.bytes);
   assert(pdf.getPageCount() === 2, `pages ${pdf.getPageCount()}`);
 });
@@ -275,7 +281,7 @@ await test('PDF to Text extracts the words', async () => {
 await test('ZIP Creator and ZIP Extractor round-trip files', async () => {
   await uploadAndRun(page, 'zip-creator', [png, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello zip') }], /Create ZIP from 2 files/);
   await page.getByText('files.zip is ready').waitFor({ timeout: 15000 });
-  const zip = await download(page, () => page.locator('.lc-alert').getByRole('button', { name: 'Download' }).click());
+  const zip = await download(page, () => page.getByRole('button', { name: 'Download', exact: true }).first().click());
   await uploadAndRun(page, 'zip-extractor', [{ name: 'files.zip', mimeType: 'application/zip', buffer: zip.bytes }], /Extract 1 archive/);
   await page.locator('.result-list .lc-file').nth(1).waitFor({ timeout: 15000 });
   const names = await page.locator('.result-list .lc-file__name').allTextContents();
@@ -310,7 +316,7 @@ await test('File Splitter and File Merger rebuild the exact file', async () => {
   assert(parts.map(([n]) => n).join(',') === 'data.bin.001,data.bin.002,data.bin.003', parts.map(([n]) => n).join(','));
   await uploadAndRun(page, 'file-merger', parts.map(([n, d]) => ({ name: n, mimeType: 'application/octet-stream', buffer: Buffer.from(d) })), /Merge 3 parts/);
   await page.getByText('data.bin is ready').waitFor({ timeout: 15000 });
-  const merged = await download(page, () => page.locator('.lc-alert').getByRole('button', { name: 'Download' }).click());
+  const merged = await download(page, () => page.getByRole('button', { name: 'Download', exact: true }).first().click());
   const h = (b) => createHash('sha256').update(b).digest('hex');
   assert(h(merged.bytes) === h(big), 'merged file differs');
 });
@@ -452,7 +458,7 @@ await test('phone layout has no sideways scrolling', async () => {
 // Milestone 3 suites live in their own files.
 const fixture = (name, mimeType = 'application/octet-stream') => ({ name, mimeType, buffer: readFileSync(`${FIX}${name}`) });
 const pdfFile = async () => ({ name: 'report.pdf', mimeType: 'application/pdf', buffer: await makePdf(3) });
-const suiteContext = { test, assert, page, browser, base: BASE, upstash, brevo, errors, uploadAndRun, download, png, png2, fixture, pngSize, makePdf, makePng, widths, ART, pdfFile };
+const suiteContext = { test, assert, page, browser, base: BASE, upstash, brevo, errors, downloadNamed, uploadAndRun, download, png, png2, fixture, pngSize, makePdf, makePng, widths, ART, pdfFile };
 const only = process.env.SUITE;
 inSuite = true;
 for (const name of ['image', 'pdf', 'docs', 'more', 'flow', 'admin']) {
