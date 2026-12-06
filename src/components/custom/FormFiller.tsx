@@ -5,10 +5,11 @@ import { ACCEPT } from '@/engines/kit';
 import { messageFor } from '@/engines/errors';
 import type { FormFieldInfo } from '@/engines/pdfedit';
 import { downloadBlob } from '@/lib/download';
+import { recordUse } from '@/lib/history';
 import { baseName, formatBytes } from '@/lib/format';
 import { SingleFile, Studio } from './shared';
 
-export default function FormFiller({ name }: { slug: string; name: string }) {
+export default function FormFiller({ slug, name }: { slug: string; name: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [fields, setFields] = useState<FormFieldInfo[] | null>(null);
   const [values, setValues] = useState<Record<string, string | boolean>>({});
@@ -33,7 +34,7 @@ export default function FormFiller({ name }: { slug: string; name: string }) {
   async function save() {
     if (!file) return;
     setBusy(true); setError(null);
-    try { setResult(await (await import('@/engines/pdfedit')).fillForm(file, values, flatten)); }
+    try { setResult(await (await import('@/engines/pdfedit')).fillForm(file, values, flatten)); recordUse(slug, 1); }
     catch (e) { setError(messageFor(e).message); }
     setBusy(false);
   }

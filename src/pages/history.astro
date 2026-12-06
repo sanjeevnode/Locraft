@@ -1,0 +1,15 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import HistoryList from '@/components/home/HistoryList';
+---
+<BaseLayout title="History" description="The tools you used in this browser. Only the tool, the time and the settings are kept, never your files." active="history" noindex>
+  <div class="container">
+    <header class="page-head page-head--plain">
+      <div>
+        <h1 class="h-page">History</h1>
+        <p class="lead">The tools you used in this browser, newest first. Only the tool, the time and the settings are kept, never your files. It stays on this device.</p>
+      </div>
+    </header>
+    <HistoryList client:load />
+  </div>
+</BaseLayout>

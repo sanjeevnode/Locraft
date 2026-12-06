@@ -91,9 +91,16 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ acceptDownloads: true });
 const page = await context.newPage();
 const errors = [];
-page.on('pageerror', (e) => errors.push(e.message));
+page.on('pageerror', (e) => { if (!/Transition was aborted|ViewTransition/.test(e.message)) errors.push(e.message); });
 // The 404 page is served with a 404 status on purpose; the browser logs that, and it is not a script error.
-page.on('console', (m) => { if (m.type() === 'error' && !(page.url().includes('no-such-tool') && /status of 404/.test(m.text()))) errors.push(m.text()); });
+// Chrome reports a skipped page cross-fade as a console error when the robot navigates faster than it
+// can play ("Transition was aborted…"). It is the browser's notice, not a script error.
+page.on('console', (m) => {
+  if (m.type() !== 'error') return;
+  if (page.url().includes('no-such-tool') && /status of 404/.test(m.text())) return;
+  if (/Transition was aborted|ViewTransition/.test(m.text())) return;
+  errors.push(m.text());
+});
 const png = { name: 'photo.png', mimeType: 'image/png', buffer: makePng(400, 300) };
 const png2 = { name: 'second.png', mimeType: 'image/png', buffer: makePng(200, 100) };
 

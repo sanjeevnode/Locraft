@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Dropzone } from '@/components/ui/Dropzone';
@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import { defaultOptions, engineFor, type InspectResult, type Options, type Output } from '@/engines';
 import { messageFor } from '@/engines/errors';
 import { downloadBlob } from '@/lib/download';
+import { recordUse, repeatOptions } from '@/lib/history';
 import { baseName, formatBytes, formatChange, formatLabel } from '@/lib/format';
 import { Field } from './Field';
 import { InfoTable } from './InfoTable';
@@ -33,6 +34,8 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
   const [combined, setCombined] = useState<{ outputs: Output[]; info?: InspectResult } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  // Opened from History with "Use again": start from the settings used then.
+  useEffect(() => { const o = repeatOptions(); if (o) setOptions((cur) => ({ ...cur, ...o })); }, []);
 
   if (!engine) return <Alert tone="info" title="Coming soon">This tool is not ready yet.</Alert>;
 
@@ -87,25 +90,30 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
         const result = await engine.run(items.map((it) => it.file), options, (f) => setItems((list) => list.map((it) => ({ ...it, progress: Math.round(f * 100) }))));
         setItems((list) => list.map((it) => ({ ...it, status: 'done', progress: 100 })));
         setCombined('blob' in result ? { outputs: [result] } : result);
+        recordUse(slug, items.length, options);
       } catch (err) {
         setItems((list) => list.map((it) => ({ ...it, status: 'queued', progress: 0 })));
         setNotice(messageFor(err).message);
       }
     } else {
+      let ok = 0;
       for (const it of pending) {
         update(it.id, { status: 'processing', progress: 5, error: undefined });
         try {
           const progress = (f: number) => update(it.id, { progress: Math.round(f * 100) });
           if (engine.mode === 'inspect') {
             update(it.id, { status: 'done', progress: 100, info: await engine.run(it.file, options, progress) });
+            ok++;
           } else {
             const result = engine.mode === 'each' ? [await engine.run(it.file, options, progress)] : await engine.run(it.file, options, progress);
             update(it.id, { status: 'done', progress: 100, outputs: result });
+            ok++;
           }
         } catch (err) {
           update(it.id, { status: 'error', error: messageFor(err).message });
         }
       }
+      if (ok) recordUse(slug, ok, options);
     }
     setRunning(false);
     requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));

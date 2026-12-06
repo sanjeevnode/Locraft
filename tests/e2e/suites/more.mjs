@@ -135,4 +135,53 @@ export default async function moreSuite(t) {
     await page.waitForFunction(() => document.querySelector('[data-figure-read]')?.textContent === 'folder 3 · 0');
     assert(await page.locator('[data-figure-stage] .hi').count() >= 1, 'the lifted folder is the bright mark');
   });
+
+  await test('History records a use, shows it on the home page and repeats its settings', async () => {
+    const { png } = t;
+    await page.goto(`${base}/tools/png-to-jpg`);
+    await page.evaluate(() => localStorage.removeItem('locraft-history'));
+    await page.locator('[data-testid="file-input"]').setInputFiles([png]);
+    await page.locator('#opt-quality').fill('60');
+    await page.getByRole('button', { name: /Convert 1 file/ }).first().click();
+    await page.locator('[data-status="done"]').waitFor({ timeout: 15000 });
+    await page.goto(`${base}/`);
+    await page.locator('.recent__link', { hasText: 'PNG to JPG' }).waitFor();
+    await page.goto(`${base}/history`);
+    const row = page.locator('.history__row').first();
+    await row.waitFor();
+    const text = await row.textContent();
+    assert(text.includes('PNG to JPG') && text.includes('1 file') && text.includes('quality 60'), text);
+    assert(!JSON.stringify(await page.evaluate(() => localStorage.getItem('locraft-history'))).includes('photo.png'), 'no file names stored');
+    await row.getByRole('link', { name: 'Use again' }).click();
+    await page.waitForFunction(() => document.querySelector('#opt-quality')?.value === '60');
+    await page.goto(`${base}/history`);
+    await page.getByRole('button', { name: 'Clear history' }).click();
+    await page.locator('.history .empty').waitFor();
+  });
+
+  await test('Locraft installs as an app and opens saved tools offline', async () => {
+    const manifest = await (await fetch(`${base}/manifest.webmanifest`)).json();
+    assert(manifest.display === 'standalone' && manifest.icons.length === 3, 'manifest');
+    for (const icon of manifest.icons) assert((await fetch(base + icon.src)).ok, icon.src);
+    await page.goto(`${base}/tools/json-formatter`);
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload(); // now the service worker controls the page and keeps a copy
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.waitForFunction(async () => (await caches.keys()).some((k) => k.startsWith('locraft-pages-')));
+    // A page that is certainly not saved yet (earlier tests or prefetching may have saved others).
+    await page.evaluate(async () => { for (const k of await caches.keys()) await (await caches.open(k)).delete('/privacy'); });
+    const ctx = page.context();
+    await ctx.setOffline(true);
+    try {
+      await page.reload();
+      await page.getByRole('heading', { name: 'JSON Formatter' }).waitFor({ timeout: 10000 });
+      await page.locator('.text-panels textarea').first().fill('{"works":"offline"}');
+      await page.waitForFunction(() => document.querySelector('.text-panels textarea[readonly]')?.value.includes('"works": "offline"'));
+      await page.goto(`${base}/privacy`);
+      await page.getByRole('heading', { name: "You're offline" }).waitFor({ timeout: 10000 });
+      await page.locator('[data-offline-list] a', { hasText: 'Json formatter' }).waitFor();
+    } finally {
+      await ctx.setOffline(false);
+    }
+  });
 }

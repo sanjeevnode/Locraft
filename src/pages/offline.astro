@@ -1,0 +1,39 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { Button } from '@/components/ui/Button';
+---
+<BaseLayout title="You're offline" noindex>
+  <div class="container">
+    <article class="prose">
+      <h1 class="h-page">You're offline</h1>
+      <p class="lead">This page hasn't been saved on this device yet. Tools you've opened before still work without a connection.</p>
+      <ul class="offline-list" data-offline-list hidden></ul>
+      <p style="margin-top: var(--space-6)"><Button variant="secondary" href="/" icon="home">Go to the home page</Button></p>
+    </article>
+  </div>
+  <script>
+    // List the tool pages this device has saved, so they can be opened offline.
+    (async () => {
+      const list = document.querySelector<HTMLUListElement>('[data-offline-list]');
+      if (!list || !('caches' in window)) return;
+      const paths = new Set<string>();
+      for (const key of await caches.keys()) {
+        if (!key.startsWith('locraft-pages-')) continue;
+        for (const req of await (await caches.open(key)).keys()) {
+          const p = new URL(req.url).pathname;
+          if (p.startsWith('/tools/')) paths.add(p);
+        }
+      }
+      if (!paths.size) return;
+      for (const p of [...paths].sort()) {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = p;
+        a.textContent = p.slice(7).replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+        li.append(a);
+        list.append(li);
+      }
+      list.hidden = false;
+    })();
+  </script>
+</BaseLayout>

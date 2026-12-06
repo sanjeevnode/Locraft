@@ -13,8 +13,8 @@ const html = `<!doctype html><html><head><style>
 @font-face { font-family: Serif; src: url(${font('InstrumentSerif-Italic.woff2')}); font-style: italic; }
 body { margin: 0; width: 1200px; height: 630px; background: #222227; color: #f4f2ee; font-family: Sans; overflow: hidden; }
 .wrap { position: absolute; inset: 72px 80px; display: flex; flex-direction: column; justify-content: space-between; }
-.mark { font: 700 40px/1 Bricolage; letter-spacing: -.03em; }
-h1 { margin: 0; font: 700 84px/88px Bricolage; letter-spacing: -.035em; max-width: 760px; }
+.mark { font: italic 400 56px/1 Serif; color: #f2c14e; letter-spacing: -.01em; }
+h1 { margin: 0; font: 600 84px/88px Bricolage; letter-spacing: -.035em; max-width: 760px; }
 h1 em { font-family: Serif; font-weight: 400; color: #f2c14e; letter-spacing: -.01em; }
 .foot { display: flex; align-items: center; justify-content: space-between; font: 600 24px/1 Sans; color: #b1acba; }
 .tiles { position: absolute; right: 80px; top: 72px; display: grid; grid-template-columns: repeat(2, 120px); gap: 20px; }
@@ -22,7 +22,7 @@ h1 em { font-family: Serif; font-weight: 400; color: #f2c14e; letter-spacing: -.
 </style></head><body>
 <div class="tiles">${tiles.map((t) => `<img src="${tile(t)}">`).join('')}</div>
 <div class="wrap"><div class="mark">Locraft</div>
-<h1>Every file tool, <em>on your device.</em></h1>
+<h1>Every file tool, <em>on your device</em></h1>
 <div class="foot"><span>Free · Private · No uploads</span><span>by sanjeevnode</span></div></div>
 </body></html>`;
 

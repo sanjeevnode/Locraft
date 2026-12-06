@@ -6,6 +6,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { defaultOptions, type Options } from '@/engines/kit';
 import { textEngineFor, type TextEngine, type TextResult } from '@/engines/text';
 import { downloadBlob } from '@/lib/download';
+import { recordUse, repeatOptions } from '@/lib/history';
 import { formatBytes } from '@/lib/format';
 import { Field } from './Field';
 import { JsonTree } from './JsonTree';
@@ -18,6 +19,13 @@ async function copy(text: string) {
 function InputPanel({ label, value, onChange, engine, sample }: { label: string; value: string; onChange: (v: string) => void; engine: TextEngine; sample?: string }) {
   const id = useId();
   const fileRef = useRef<HTMLInputElement>(null);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+  // Text typed before the page's script started is still in the box: take it.
+  useEffect(() => {
+    const v = areaRef.current?.value;
+    if (v && !value) onChange(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const openFile = async (file: File | undefined) => { if (file) onChange(await file.text()); };
   return (
     <section className="panel">
@@ -30,7 +38,7 @@ function InputPanel({ label, value, onChange, engine, sample }: { label: string;
         </div>
       </div>
       <textarea
-        id={id} className="textarea" value={value} placeholder={engine.placeholder} spellCheck={false}
+        id={id} ref={areaRef} className="textarea" value={value} placeholder={engine.placeholder} spellCheck={false}
         onChange={(e) => onChange(e.target.value)}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { const f = e.dataTransfer.files?.[0]; if (f) { e.preventDefault(); openFile(f); } }}
@@ -50,6 +58,8 @@ export default function TextRunner({ slug, name }: { slug: string; name: string 
   const [copied, setCopied] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const seq = useRef(0);
+  const recorded = useRef(false);
+  useEffect(() => { const o = repeatOptions(); if (o) setOptions((cur) => ({ ...cur, ...o })); }, []);
   const outputId = useId();
 
   useEffect(() => {
@@ -59,6 +69,11 @@ export default function TextRunner({ slug, name }: { slug: string; name: string 
       try {
         const r = await engine.run(input, options, second);
         if (id === seq.current) setResult(r);
+        // Count a use once per visit, when something real came out (not for an empty box).
+        if (!recorded.current && (input.trim() || engine.input === 'none') && (r.output || r.file || r.stats || r.diff || r.tree !== undefined) && r.message?.tone !== 'danger') {
+          recorded.current = true;
+          setTimeout(() => recordUse(slug, 0, options), 0);
+        }
       } catch (e) {
         if (id === seq.current) setResult({ message: { tone: 'danger', title: 'Something went wrong', text: String((e as Error)?.message || e) } });
       }

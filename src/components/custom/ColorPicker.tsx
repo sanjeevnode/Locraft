@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { ACCEPT } from '@/engines/kit';
+import { recordUse } from '@/lib/history';
 import { CanvasView, ErrorNote, SingleFile, Studio, useImageCanvas } from './shared';
 
 type RGB = [number, number, number];
@@ -60,7 +61,7 @@ function Swatch({ color, onRemove }: { color: RGB; onRemove?: () => void }) {
   );
 }
 
-export default function ColorPicker({ name }: { slug: string; name: string }) {
+export default function ColorPicker({ slug, name }: { slug: string; name: string }) {
   const [file, setFile] = useState<File | null>(null);
   const { canvas, error, loading } = useImageCanvas(file);
   const [hover, setHover] = useState<{ c: RGB; x: number; y: number } | null>(null);
@@ -105,7 +106,7 @@ export default function ColorPicker({ name }: { slug: string; name: string }) {
             <div className="picker" ref={wrapRef}
               onPointerMove={(e) => setHover(sample(e))}
               onPointerLeave={() => setHover(null)}
-              onClick={(e) => { const s = sample(e as unknown as PointerEvent); if (s) setPicked((p) => [s.c, ...p].slice(0, 12)); }}>
+              onClick={(e) => { const s = sample(e as unknown as PointerEvent); if (s) { if (!picked.length) recordUse(slug, 1); setPicked((p) => [s.c, ...p].slice(0, 12)); } }}>
               <CanvasView canvas={canvas} className="crop__image" label="Image. Click to pick a colour." />
               {hover ? <span className="picker__loupe" style={{ left: hover.x, top: hover.y, background: hex(hover.c) }} aria-hidden="true"><span>{hex(hover.c)}</span></span> : null}
             </div>
