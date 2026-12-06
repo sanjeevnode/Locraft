@@ -1,4 +1,5 @@
 ---
+import { PaperStack } from '@/components/ui/PaperStack';
 import '@/styles/global.css';
 import { Icon } from '@/components/ui/Icon';
 import { Badge } from '@/components/ui/Badge';
@@ -186,7 +187,7 @@ const tabs = [
     )}
 
     <div class="navbar-progress" aria-hidden="true"></div>
-    <div class="nav-blocker" aria-hidden="true"><svg class="nav-blocker__figure" viewBox="0 0 56 56" width="88" height="88" aria-hidden="true"><g class="nav-sheet nav-sheet--3"><path class="nav-sheet__body" d="M25.4 28.5L44.45 39.5V41.5L30.6 49.5L11.55 38.5V36.5Z"/><path class="nav-sheet__edge" d="M11.55 36.5V38.5L30.6 49.5L44.45 41.5V39.5M30.6 47.5V49.5"/><path class="nav-sheet__top" d="M25.4 28.5L44.45 39.5L30.6 47.5L11.55 36.5Z"/></g><g class="nav-sheet nav-sheet--2"><path class="nav-sheet__body" d="M25.4 21.0L44.45 32.0V34.0L30.6 42.0L11.55 31.0V29.0Z"/><path class="nav-sheet__edge" d="M11.55 29.0V31.0L30.6 42.0L44.45 34.0V32.0M30.6 40.0V42.0"/><path class="nav-sheet__top" d="M25.4 21.0L44.45 32.0L30.6 40.0L11.55 29.0Z"/></g><g class="nav-sheet nav-sheet--1"><path class="nav-sheet__body" d="M25.4 13.5L44.45 24.5V26.5L30.6 34.5L11.55 23.5V21.5Z"/><path class="nav-sheet__edge" d="M11.55 21.5V23.5L30.6 34.5L44.45 26.5V24.5M30.6 32.5V34.5"/><path class="nav-sheet__top" d="M25.4 13.5L44.45 24.5L30.6 32.5L11.55 21.5Z"/><path class="nav-sheet__ink" d="M24.54 18.0L34.06 23.5M21.07 20.0L27.13 23.5"/></g></svg></div>
+    <div class="nav-blocker" aria-hidden="true"><PaperStack className="nav-blocker__figure" /></div>
     <script>
       import { prefetch } from 'astro:prefetch';
       import { startStats } from '@/lib/stats';

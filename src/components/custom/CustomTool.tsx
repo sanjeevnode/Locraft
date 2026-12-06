@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ComponentType } from 'react';
 import { Alert } from '@/components/ui/Alert';
+import { Loading } from '@/components/ui/PaperStack';
 
 type Props = { slug: string; name: string };
 
@@ -28,7 +29,7 @@ export default function CustomTool({ slug, name }: Props) {
   if (!TOOLS[slug]) return <Alert tone="info" title="Coming soon">This tool is not ready yet.</Alert>;
   const Tool = load(slug);
   return (
-    <Suspense fallback={<p className="muted">Loading {name}…</p>}>
+    <Suspense fallback={<Loading label={`Loading ${name}`} />}>
       <Tool slug={slug} name={name} />
     </Suspense>
   );

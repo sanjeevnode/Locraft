@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
+import { Loading } from '@/components/ui/PaperStack';
 import { Button } from '@/components/ui/Button';
 import { api, ApiError } from './api';
 import { Insights } from './Insights';
@@ -29,7 +30,7 @@ export default function Admin() {
   const choose = (t: Tab) => { setTab(t); history.replaceState(null, '', t === 'tools' ? '#tools' : location.pathname); };
   const signOut = async () => { await api('logout', {}).catch(() => {}); setState({ kind: 'out' }); };
 
-  if (state.kind === 'loading') return <p className="muted admin-loading">Loading…</p>;
+  if (state.kind === 'loading') return <Loading page />;
   if (state.kind === 'offline') return <Alert tone="warning" title="Can’t reach Locraft">The admin area needs a connection. Check it, then reload this page.</Alert>;
   if (state.kind === 'setup') {
     return (

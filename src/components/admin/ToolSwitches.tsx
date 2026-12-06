@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
+import { Loading } from '@/components/ui/PaperStack';
 import { Button } from '@/components/ui/Button';
 import { SearchField } from '@/components/ui/SearchField';
 import { CATEGORIES, TOOLS, tileUrl, toolUrl } from '@/tools/registry';
@@ -39,7 +40,7 @@ export function ToolSwitches({ onSignedOut }: { onSignedOut: () => void }) {
     })).filter((g) => g.tools.length);
   }, [query, onlyOff, off]);
 
-  if (!off) return error ? <Alert tone="danger">{error}</Alert> : <p className="muted">Loading…</p>;
+  if (!off) return error ? <Alert tone="danger">{error}</Alert> : <Loading label="Loading the tools" />;
 
   return (
     <div className="switches">
