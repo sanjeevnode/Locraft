@@ -7,7 +7,7 @@ Built by [sanjeevnode](https://sanjeevnode.in) · [GitHub](https://github.com/sa
 ## Status
 
 - **158 tools planned**, each with its own page. **77 work today**, all in the browser:
-  - **Image (31):** conversions between JPG, PNG, WebP, AVIF, BMP, GIF, ICO, SVG, HEIC and TIFF; Compressor, Resizer, Rotator, Flipper, Grayscale.
+  - **Image (23):** conversions between JPG, PNG, WebP, AVIF, BMP, GIF, ICO, SVG, HEIC and TIFF; Compressor, Resizer, Rotator, Flipper, Grayscale.
   - **PDF (10):** Image to PDF, PDF Merger, PDF Splitter, Page Extractor, Remover, Rotator and Reorderer; PDF to JPG, PNG and Text.
   - **Archive and file (14):** ZIP creator and extractor, TAR and GZIP extractors, File Compressor, Splitter, Merger, Renamer and Batch Renamer; Hash Generator, Checksum Verifier, Size Calculator, MIME Type and Format Detectors.
   - **Text and data (23)** and **Developer (7):**
