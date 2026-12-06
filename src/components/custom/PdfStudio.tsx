@@ -243,7 +243,7 @@ export default function PdfStudio({ slug, name }: { slug: string; name: string }
   const outName = file ? `${baseName(file.name)}-${mode === 'pdf-signer' ? 'signed' : mode === 'pdf-redactor' ? 'redacted' : 'edited'}.pdf` : 'edited.pdf';
   const count = objects.length;
   const primary = result
-    ? <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(result, outName)}>Download {outName}</Button>
+    ? <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(result, outName)}>Download</Button>
     : <Button variant="primary" size="lg" block disabled={!doc || !count || busy} onClick={save} iconRight="arrow-right">{busy ? 'Working…' : mode === 'pdf-signer' ? 'Save signed PDF' : mode === 'pdf-redactor' ? `Redact ${count || ''} area${count === 1 ? '' : 's'}`.replace('  ', ' ') : 'Save PDF'}</Button>;
 
   const stage = (
@@ -269,7 +269,7 @@ export default function PdfStudio({ slug, name }: { slug: string; name: string }
           </div>
         </>
       ) : null}
-      {result ? <Alert tone="success" title={`${outName} is ready`} action={<Button size="sm" variant="secondary" icon="download" onClick={() => downloadBlob(result, outName)}>Download</Button>}>{formatBytes(result.size)} · made on this device.</Alert> : null}
+      {result ? <Alert tone="success" title={`${outName} is ready`}>{formatBytes(result.size)} · made on this device.</Alert> : null}
       {result ? <ContinueWith slug={slug} results={[{ blob: result, name: outName }]} /> : null}
       <input ref={imageInput} type="file" className="lc-sr" tabIndex={-1} aria-hidden="true" accept={ACCEPT.IMAGES.types}
         onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { try { setPendingImage(await imageToPng(f)); setTool('image'); } catch (err) { setError(messageFor(err).message); } } }} />

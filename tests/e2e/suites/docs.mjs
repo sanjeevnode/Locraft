@@ -7,7 +7,7 @@ import { unzipSync, strFromU8, zipSync, strToU8 } from 'fflate';
 import { PDFDocument } from 'pdf-lib';
 
 export default async function docsSuite(t) {
-  const { test, assert, page, base, download } = t;
+  const { test, assert, page, base, download, downloadNamed } = t;
   const done = (n = 0, timeout = 30000) => page.locator('[data-status="done"]').nth(n).waitFor({ timeout });
   const fileDownload = () => download(page, () => page.locator('.lc-file').getByRole('button', { name: 'Download' }).first().click());
   const resultDownload = (i = 0) => download(page, () => page.locator('.result-list .lc-file').nth(i).getByRole('button', { name: 'Download' }).click());
@@ -109,7 +109,7 @@ export default async function docsSuite(t) {
   await test('Excel Sheet Merger and Extractor', async () => {
     const other = f('more.xlsx', await workbook([['Sales', [['Region', 'Total'], ['East', 60]]]]));
     await run('excel-sheet-merger', [xlsx, other], /Merge 2 workbooks/);
-    let out = await download(page, () => page.getByRole('button', { name: 'Download merged.xlsx' }).first().click());
+    let out = await downloadNamed(page, 'merged.xlsx');
     let wb = new ExcelJS.Workbook();
     await wb.xlsx.load(out.bytes);
     assert(wb.worksheets.map((w) => w.name).join(',') === 'Sales,Costs,more', wb.worksheets.map((w) => w.name).join(','));
@@ -127,7 +127,7 @@ export default async function docsSuite(t) {
 
   await test('CSV Merger lines up columns and CSV Splitter repeats the header', async () => {
     await run('csv-merger', [f('a.csv', 'name,age\nAda,36', 'text/csv'), f('b.csv', 'age,name\n41,Alan', 'text/csv')], /Merge 2 files/);
-    const merged = (await download(page, () => page.getByRole('button', { name: 'Download merged.csv' }).first().click())).bytes.toString('utf8');
+    const merged = (await downloadNamed(page, 'merged.csv')).bytes.toString('utf8');
     assert(merged.replace(/\r/g, '') === 'name,age\nAda,36\nAlan,41', JSON.stringify(merged));
     const rows = ['id,value', ...Array.from({ length: 25 }, (_, i) => `${i + 1},v${i + 1}`)].join('\n');
     await run('csv-splitter', [f('big.csv', rows, 'text/csv')], /Split 1 file/, () => page.locator('#opt-rows').fill('10'));
