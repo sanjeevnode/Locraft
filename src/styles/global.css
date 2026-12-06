@@ -433,6 +433,12 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 @keyframes nav-show { to { opacity: 1; } }
 @keyframes nav-lift { 0%, 70%, 100% { transform: translateY(0); } 30% { transform: translateY(var(--lift)); } }
 @media (prefers-reduced-motion: reduce) { .nav-sheet { animation: none; } }
+/* The same figure while part of a page loads; it appears only if the wait lasts. */
+.loading { display: grid; place-items: center; min-height: 320px; }
+.loading--page { min-height: calc(100vh - var(--header-height)); min-height: calc(100dvh - var(--header-height)); }
+.loading svg { overflow: visible; opacity: 0; animation: nav-show 180ms 250ms ease-out forwards; }
+/* The space starts below the header: lift the figure by half the header so it sits mid-screen, like the page-change cover. */
+.loading--page svg { translate: 0 calc(var(--header-height) / -2); }
 
 /* ---- File finder (home), continue-with row, rejected files ---- */
 .finder__prompt { margin: var(--space-3) 0 0; }
@@ -485,7 +491,6 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .text-input:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface-100), 0 0 0 4px var(--focus-ring); }
 .text-input--code { font: 600 24px/32px var(--font-mono); letter-spacing: .3em; text-align: center; height: 56px; }
 
-.admin-loading { padding: var(--space-12) 0; }
 .admin-signin { max-width: 400px; margin: var(--space-10) auto; }
 .admin-form { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); }
 .admin-form p { margin: 0; }

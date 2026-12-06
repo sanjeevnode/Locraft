@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
+import { Loading } from '@/components/ui/PaperStack';
 import { IconButton } from '@/components/ui/IconButton';
 import { toolBySlug, toolUrl } from '@/tools/registry';
 import { api, ApiError, type Stats } from './api';
@@ -64,7 +65,7 @@ export function Insights({ onSignedOut }: { onSignedOut: () => void }) {
       </div>
 
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      {!data && loading ? <p className="muted">Loading…</p> : null}
+      {!data && loading ? <Loading label="Loading the numbers" /> : null}
 
       {data && t ? (
         <>
