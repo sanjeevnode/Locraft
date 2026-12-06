@@ -1,7 +1,7 @@
 // End-to-end checks in a real browser: build output served locally, real files in, real files out.
 // Run with `npm run build && npm run test:e2e`. First time on a new machine: `npx playwright install chromium`.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { deflateSync, gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
@@ -366,9 +366,15 @@ await test('UUID Generator makes valid UUIDs and downloads them', async () => {
   assert(out.name === 'uuids.txt' && out.bytes.toString().split('\n').length === 5, out.name);
 });
 
-await test('coming-soon tools explain themselves', async () => {
-  await page.goto(`${BASE}/tools/pdf-compressor`);
-  assert(await page.getByRole('heading', { name: 'PDF Compressor is coming soon' }).isVisible(), 'heading');
+await test('every one of the 158 tool pages has a working tool', async () => {
+  const slugs = readdirSync(new URL('../../dist/tools/', import.meta.url)).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5));
+  assert(slugs.length === 158, `${slugs.length} tool pages`);
+  const soon = [];
+  for (const slug of slugs) {
+    const html = await (await fetch(`${BASE}/tools/${slug}`)).text();
+    if (html.includes('soon-panel') || !html.includes('astro-island')) soon.push(slug);
+  }
+  assert(!soon.length, `not ready: ${soon.join(', ')}`);
 });
 
 await test('pages send no requests to other sites', async () => {
@@ -419,7 +425,7 @@ await test('phone file rows stay two lines next to a square tile', async () => {
 
 await test('phone layout has no sideways scrolling', async () => {
   const phone = await browser.newPage({ viewport: { width: 375, height: 800 }, deviceScaleFactor: 1 });
-  for (const path of ['/', '/tools/png-to-jpg', '/tools/json-formatter', '/tools/color-converter', '/category/pdf', '/about']) {
+  for (const path of ['/', '/tools/png-to-jpg', '/tools/json-formatter', '/tools/color-converter', '/category/pdf', '/about', '/tools/pdf-editor', '/tools/image-cropper', '/tools/text-comparison-tool', '/tools/pdf-form-filler']) {
     await phone.goto(BASE + path);
     const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert(overflow <= 0, `${path} overflows by ${overflow}px`);

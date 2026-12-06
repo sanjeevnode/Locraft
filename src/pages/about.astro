@@ -13,7 +13,7 @@ const ready = TOOLS.filter((t) => t.status === 'available').length;
 
       <h2>Why it exists</h2>
       <p>Most online file converters upload your photos, contracts and IDs to someone else's server. Locraft does the same jobs without uploading anything: every tool runs inside your browser, on your own device.</p>
-      <p>Locraft is free, needs no account, and works on phones and computers. {ready} of {TOOLS.length} planned tools are ready today, and more are added regularly.</p>
+      <p>Locraft is free, needs no account, and works on phones and computers. {ready === TOOLS.length ? `All ${TOOLS.length} tools are ready to use.` : `${ready} of ${TOOLS.length} planned tools are ready today, and more are added regularly.`}</p>
 
       <h2>How your files stay private</h2>
       <ul>

@@ -21,7 +21,7 @@ const ready = tools.filter((t) => t.status === 'available').length;
         <p class="crumb"><a href="/#tools">All tools</a> / {category.name}</p>
         <div class="title-row">
           <h1 class="h-page">{category.title}</h1>
-          <Badge tone="brand" dot>{tools.length} tools · {ready} ready now</Badge>
+          <Badge tone="brand" dot>{ready === tools.length ? `${tools.length} tools, all on your device` : `${tools.length} tools · ${ready} ready now`}</Badge>
         </div>
       </div>
       <p class="lead">{category.description}</p>

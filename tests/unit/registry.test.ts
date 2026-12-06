@@ -36,6 +36,11 @@ describe('tool registry', () => {
     for (const slug of Object.keys(ENGINES)) expect(RUNNER[slug], `${slug} has an engine but is not listed`).toBe('file');
   });
 
+  it('has every planned tool working', () => {
+    expect(AVAILABLE.size).toBe(158);
+    expect(TOOLS.filter((t) => t.status !== 'available').map((t) => t.slug)).toEqual([]);
+  });
+
   it('makes clean slugs', () => {
     expect(slugify('Image to Text (OCR)')).toBe('image-to-text-ocr');
     expect(slugify('Text & data')).toBe('text-and-data');

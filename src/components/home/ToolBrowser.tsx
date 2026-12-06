@@ -51,7 +51,7 @@ export default function ToolBrowser() {
       </div>
       <div className="chips" role="group" aria-label="Filter tools">
         <Chip selected={filter === 'all'} count={TOOLS.length} onClick={() => select('all')}>All tools</Chip>
-        <Chip selected={filter === 'ready'} count={readyCount} onClick={() => select('ready')}>Ready now</Chip>
+        {readyCount < TOOLS.length ? <Chip selected={filter === 'ready'} count={readyCount} onClick={() => select('ready')}>Ready now</Chip> : null}
         {CATEGORIES.map((c) => (
           <Chip key={c.id} selected={filter === c.id} count={TOOLS.filter((t) => t.category === c.id).length} onClick={() => select(c.id)}>{c.name}</Chip>
         ))}
