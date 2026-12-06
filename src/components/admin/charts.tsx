@@ -19,12 +19,12 @@ function useWidth<T extends HTMLElement>() {
   return [ref, width] as const;
 }
 
-/** Clean axis steps: 0, 5, 10… up to a round top. */
+/** Clean axis steps for counts: whole numbers only (0, 1, 2… or 0, 5, 10…) up to a round top. */
 function ticks(max: number, count = 4) {
-  if (max <= 0) return [0, 1];
+  if (max <= 0) return [0, 1, 2, 3, 4];
   const raw = max / count;
   const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw;
+  const step = Math.max(1, [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw && Number.isInteger(s)) ?? Math.ceil(raw));
   const top = Math.max(step, Math.ceil(max / step) * step);
   return Array.from({ length: Math.round(top / step) + 1 }, (_, i) => Math.round(i * step * 100) / 100);
 }
