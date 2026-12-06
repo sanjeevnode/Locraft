@@ -416,11 +416,23 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .navbar-progress { view-transition-name: navbar-progress; }
 .nav-blocker { position: fixed; inset: 0; z-index: 99; display: none; place-items: center; cursor: progress; }
 .is-navigating .nav-blocker { display: grid; animation: nav-veil 180ms 400ms ease-out forwards; }
-.nav-blocker__spin { width: 28px; height: 28px; border: 3px solid var(--line); border-top-color: var(--brand); border-radius: 50%; opacity: 0; animation: nav-spin 700ms linear infinite, nav-show 180ms 400ms ease-out forwards; }
-@keyframes nav-veil { to { background: color-mix(in srgb, var(--surface-100) 60%, transparent); } }
+/* The wait figure: three sheets of paper in thin isometric lines (the 404 drawer's style), rising in turn. */
+.nav-blocker__figure { opacity: 0; overflow: visible; animation: nav-show 180ms 400ms ease-out forwards; }
+.nav-sheet { animation: nav-lift 1.4s cubic-bezier(.45, 0, .25, 1) infinite; }
+.nav-sheet--1 { --lift: -9px; }
+.nav-sheet--2 { --lift: -4.5px; animation-delay: .12s; }
+.nav-sheet--3 { --lift: -1.5px; animation-delay: .24s; }
+.nav-sheet__body { fill: var(--surface-200); }
+.nav-sheet path { stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; fill-rule: nonzero; }
+.nav-sheet__top, .nav-sheet__edge, .nav-sheet__ink { fill: none; }
+.nav-sheet__top { stroke: var(--ink-muted); }
+.nav-sheet__edge { stroke: var(--line-strong); }
+.nav-sheet--3 .nav-sheet__top, .nav-sheet--2 .nav-sheet__top { stroke: var(--line-strong); }
+.nav-sheet__ink { stroke: var(--accent-ink); }
+@keyframes nav-veil { to { background: color-mix(in srgb, var(--surface-100) 82%, transparent); } }
 @keyframes nav-show { to { opacity: 1; } }
-@keyframes nav-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .nav-blocker__spin { animation: nav-show 180ms 400ms forwards; border-top-color: var(--line); border-right-color: var(--brand); } }
+@keyframes nav-lift { 0%, 70%, 100% { transform: translateY(0); } 30% { transform: translateY(var(--lift)); } }
+@media (prefers-reduced-motion: reduce) { .nav-sheet { animation: none; } }
 
 /* ---- File finder (home), continue-with row, rejected files ---- */
 .finder__prompt { margin: var(--space-3) 0 0; }
