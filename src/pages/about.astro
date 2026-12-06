@@ -1,0 +1,43 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { Button } from '@/components/ui/Button';
+import { SITE } from '@/lib/site';
+import { TOOLS } from '@/tools/registry';
+const ready = TOOLS.filter((t) => t.status === 'available').length;
+---
+<BaseLayout title="About" description="Why Locraft exists, how it keeps your files private, and who builds it." active="about">
+  <div class="container">
+    <article class="prose">
+      <h1 class="h-page">About <em>Locraft</em></h1>
+      <p class="lead">Every file tool, on your device.</p>
+
+      <h2>Why it exists</h2>
+      <p>Most online file converters upload your photos, contracts and IDs to someone else's server. Locraft does the same jobs without uploading anything: every tool runs inside your browser, on your own device.</p>
+      <p>Locraft is free, needs no account, and works on phones and computers. {ready === TOOLS.length ? `All ${TOOLS.length} tools are ready to use.` : `${ready} of ${TOOLS.length} planned tools are ready today, and more are added regularly.`}</p>
+
+      <h2>How your files stay private</h2>
+      <ul>
+        <li>Your files are read and processed by this browser tab, using your device's own processor.</li>
+        <li>Results are created in memory and saved straight to your device when you download them.</li>
+        <li>The site's security rules only allow it to talk to its own server, so it cannot send your files anywhere.</li>
+      </ul>
+      <p>Read the <a href="/privacy">privacy page</a> for the details.</p>
+
+      <h2>Who builds it</h2>
+      <div class="creator-card">
+        <div>
+          <b>{SITE.creator.handle}</b>
+          <p class="muted">Designer and developer of Locraft.</p>
+        </div>
+        <div class="links">
+          <Button variant="secondary" href={SITE.creator.website} icon="globe">Website</Button>
+          <Button variant="secondary" href={SITE.creator.github} icon="github">GitHub</Button>
+          <Button variant="secondary" href={SITE.creator.linkedin} icon="linkedin">LinkedIn</Button>
+        </div>
+      </div>
+
+      <h2>Missing a tool?</h2>
+      <p><a href={SITE.requestToolUrl}>Request it on GitHub</a>. Requests help decide what gets built next.</p>
+    </article>
+  </div>
+</BaseLayout>

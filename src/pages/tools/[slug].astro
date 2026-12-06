@@ -1,0 +1,85 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ToolRunner from '@/components/tool/ToolRunner';
+import TextRunner from '@/components/tool/TextRunner';
+import CustomTool from '@/components/custom/CustomTool';
+import ToolGrid from '@/components/home/ToolGrid';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { RUNNER, TOOLS, categoryById, categoryUrl, tileUrl, toolsIn, type Tool } from '@/tools/registry';
+import { readyFirst } from '@/tools/search';
+import { SITE } from '@/lib/site';
+
+export function getStaticPaths() {
+  return TOOLS.map((tool) => ({ params: { slug: tool.slug }, props: { tool } }));
+}
+const { tool } = Astro.props as { tool: Tool };
+const category = categoryById.get(tool.category)!;
+const ready = tool.status === 'available';
+const runner = RUNNER[tool.slug];
+const related = readyFirst(toolsIn(tool.category).filter((t) => t.slug !== tool.slug)).slice(0, 4).map((t) => t.slug);
+// Lower-case a title for use mid-sentence, keeping acronyms like PDF.
+const lowerTitle = (t: string) => t.split(' ').map((w) => (/^[A-Z]{2,}$/.test(w) ? w : w.toLowerCase())).join(' ');
+const metaDescription = `${tool.description}. Free, private and fast: ${tool.name} runs in your browser, so your files never leave your device.`;
+---
+<BaseLayout title={`${tool.name}: free, private, in your browser`} description={metaDescription} tabbar={!ready || runner === 'text'} active="tools">
+  <div class="container">
+    <header class="page-head">
+      <img src={tileUrl(tool.tile)} alt="" width="88" height="88" />
+      <div>
+        <p class="crumb"><a href={categoryUrl(category)}>{category.title}</a> / {tool.group}</p>
+        <div class="title-row">
+          <h1 class="h-page">{tool.name}</h1>
+          {ready ? null : <Badge>Coming soon</Badge>}
+        </div>
+      </div>
+      <p class="lead">{tool.description}</p>
+    </header>
+
+    {ready && runner === 'text' ? (
+      <TextRunner client:load slug={tool.slug} name={tool.name} />
+    ) : ready && runner === 'custom' ? (
+      <CustomTool client:load slug={tool.slug} name={tool.name} />
+    ) : ready ? (
+      <ToolRunner client:load slug={tool.slug} name={tool.name} />
+    ) : (
+      <section class="soon-panel" aria-label="Coming soon">
+        <h2 class="h-section">{tool.name} is coming soon</h2>
+        <p class="lead">It will run entirely in your browser like every Locraft tool, so your files never leave your device. Want it sooner? Let us know.</p>
+        <div class="actions">
+          <Button variant="primary" href={SITE.requestToolUrl + encodeURIComponent(tool.name)} icon="github">Request this tool</Button>
+          <Button variant="secondary" href={categoryUrl(category)}>See {lowerTitle(category.title)}</Button>
+        </div>
+      </section>
+    )}
+
+    {ready && runner === 'text' && (
+      <section class="howto" aria-label="How it works">
+        <div><b>1. Type or paste</b><p>Or open a file from your device. Nothing you type leaves this tab.</p></div>
+        <div><b>2. See the result live</b><p>It updates as you type. Change the settings any time.</p></div>
+        <div><b>3. Copy or download</b><p>Copy the result with one tap, or save it as a file.</p></div>
+      </section>
+    )}
+    {ready && runner === 'custom' && (
+      <section class="howto" aria-label="How it works">
+        <div><b>1. Open your file</b><p>Choose it from your device or drop it in. It stays in this tab.</p></div>
+        <div><b>2. Make your changes</b><p>Work directly on the preview. Nothing is sent anywhere.</p></div>
+        <div><b>3. Download</b><p>Save the finished file to your device.</p></div>
+      </section>
+    )}
+    {ready && runner === 'file' && (
+      <section class="howto" aria-label="How it works">
+        <div><b>1. Add your files</b><p>Drop them in or choose them from your device. Add as many as you like.</p></div>
+        <div><b>2. Pick settings</b><p>The defaults work well. Change them only if you need to.</p></div>
+        <div><b>3. Download</b><p>Save each file, or all of them as one ZIP. Nothing was uploaded.</p></div>
+      </section>
+    )}
+
+    {related.length > 0 && (
+      <section class="section" aria-labelledby="related" style="margin-top: var(--space-8)">
+        <div class="section-head"><h2 class="h-section" id="related">More {lowerTitle(category.title)}</h2><a href={categoryUrl(category)}>See all</a></div>
+        <ToolGrid client:visible slugs={related} />
+      </section>
+    )}
+  </div>
+</BaseLayout>
