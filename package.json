@@ -11,6 +11,7 @@
     "prebuild": "node scripts/copy-vendor.mjs",
     "build": "astro build",
     "preview": "astro preview",
+    "serve": "node scripts/serve.mjs",
     "check": "astro check",
     "tokens": "node scripts/build-tokens.mjs",
     "test": "vitest run",

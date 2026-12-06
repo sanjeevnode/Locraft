@@ -1,0 +1,11 @@
+---
+// The admin area. A static page with no data in it: everything comes from /api/admin/*, which
+// checks the session cookie (set only after an emailed sign-in code) on every request.
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Admin from '@/components/admin/Admin';
+---
+<BaseLayout title="Admin" noindex stats={false} headerSearch={false}>
+  <div class="container">
+    <Admin client:load />
+  </div>
+</BaseLayout>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { Options } from '@/engines/kit';
 import { clearHandoff } from './handoff';
+import { clearStatsQueue, countRun } from './stats';
 
 export interface HistoryEntry { id: string; slug: string; at: number; files: number; options?: Options }
 
@@ -36,6 +37,8 @@ function cleanOptions(o?: Options): Options | undefined {
 
 /** Records one use of a tool. Uses of the same tool within a minute are merged. */
 export function recordUse(slug: string, files = 0, options?: Options) {
+  // The anonymous count of the same use: the tool's name and how many files, nothing else.
+  countRun(slug, Math.max(1, files));
   const list = readHistory();
   const now = Date.now();
   const last = list[0];
@@ -93,11 +96,13 @@ export function timeAgo(at: number, now = Date.now()): string {
   return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-/** Removes everything Locraft keeps in this browser: history, favourites, theme and offline copies. */
+/** Removes everything Locraft keeps in this browser: history, favourites, theme and offline copies.
+ *  The stats switch keeps its setting: clearing data must not turn counting back on. */
 export async function clearAllData() {
   for (const k of [KEY, 'locraft-favorites', 'locraft-theme']) { try { localStorage.removeItem(k); } catch { /* blocked */ } }
   window.dispatchEvent(new Event(EVENT));
   try { for (const k of await caches.keys()) if (k.startsWith('locraft-')) await caches.delete(k); } catch { /* no cache storage */ }
   try { await new Promise<void>((res) => { const r = indexedDB.deleteDatabase('keyval-store'); r.onsuccess = r.onerror = r.onblocked = () => res(); }); } catch { /* none */ }
   await clearHandoff();
+  clearStatsQueue();
 }

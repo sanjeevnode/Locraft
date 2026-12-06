@@ -3,6 +3,7 @@ import { Chip } from '@/components/ui/Chip';
 import { SearchField } from '@/components/ui/SearchField';
 import { Button } from '@/components/ui/Button';
 import { useFavorites } from '@/lib/favorites';
+import { countEmptySearch } from '@/lib/stats';
 import { CATEGORIES, TOOLS, type Category } from '@/tools/registry';
 import { readyFirst, searchTools } from '@/tools/search';
 import { SITE } from '@/lib/site';
@@ -49,6 +50,13 @@ export default function ToolBrowser({ inputId }: { inputId?: string }) {
     else if (filter !== 'all') list = list.filter((t) => t.category === filter);
     return query.trim() ? searchTools(list, query) : readyFirst(list);
   }, [query, filter, favorites]);
+
+  // A search that finds nothing, once the typing stops: it tells which tools people want next.
+  useEffect(() => {
+    if (!query.trim() || filtered.length || filter !== 'all') return;
+    const t = setTimeout(() => countEmptySearch(query), 1500);
+    return () => clearTimeout(t);
+  }, [query, filtered.length, filter]);
 
   const grouped = filter === 'all' && !query.trim();
   const select = (f: Filter) => {

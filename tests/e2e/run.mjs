@@ -1,6 +1,7 @@
 // End-to-end checks in a real browser: build output served locally, real files in, real files out.
 // Run with `npm run build && npm run test:e2e`. First time on a new machine: `npx playwright install chromium`.
-import { spawn, spawnSync } from 'node:child_process';
+import { startServer } from '../../scripts/serve.mjs';
+import { startBrevo, startUpstash, useMocks } from '../mocks/services.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { deflateSync, gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
@@ -75,17 +76,13 @@ async function download(page, trigger) {
 }
 
 // ---------- run ----------
-// Astro's preview server runs in the background; reuse one that is already running.
-const server = spawn('npx', ['astro', 'preview', '--port', String(PORT)], { stdio: 'pipe' });
-await new Promise((resolve, reject) => {
-  const t = setTimeout(() => reject(new Error('preview server did not start')), 30000);
-  const onData = (d) => {
-    const m = /http:\/\/localhost:(\d+)/.exec(String(d));
-    if (m) { BASE = `http://localhost:${m[1]}`; clearTimeout(t); resolve(); }
-  };
-  server.stdout.on('data', onData);
-  server.stderr.on('data', onData);
-});
+// The built site, served the way Vercel serves it, with the /api function talking to stand-ins
+// for Upstash and Brevo (so stats and admin sign-in run end to end without real accounts).
+const upstash = await startUpstash();
+const brevo = await startBrevo();
+useMocks(upstash, brevo);
+const server = await startServer({ port: PORT });
+BASE = server.url;
 
 const browser = await chromium.launch();
 const context = await browser.newContext({ acceptDownloads: true });
@@ -455,10 +452,10 @@ await test('phone layout has no sideways scrolling', async () => {
 // Milestone 3 suites live in their own files.
 const fixture = (name, mimeType = 'application/octet-stream') => ({ name, mimeType, buffer: readFileSync(`${FIX}${name}`) });
 const pdfFile = async () => ({ name: 'report.pdf', mimeType: 'application/pdf', buffer: await makePdf(3) });
-const suiteContext = { test, assert, page, browser, base: BASE, uploadAndRun, download, png, png2, fixture, pngSize, makePdf, makePng, widths, ART, pdfFile };
+const suiteContext = { test, assert, page, browser, base: BASE, upstash, brevo, errors, uploadAndRun, download, png, png2, fixture, pngSize, makePdf, makePng, widths, ART, pdfFile };
 const only = process.env.SUITE;
 inSuite = true;
-for (const name of ['image', 'pdf', 'docs', 'more', 'flow']) {
+for (const name of ['image', 'pdf', 'docs', 'more', 'flow', 'admin']) {
   if (only && only !== name) continue;
   const path = new URL(`./suites/${name}.mjs`, import.meta.url);
   if (existsSync(path)) await (await import(path.href)).default(suiteContext);
@@ -470,8 +467,9 @@ await test('no script errors on any visited page', async () => {
 });
 
 await browser.close();
-server.kill();
-spawnSync('npx', ['astro', 'preview', 'stop'], { stdio: 'ignore' });
+await server.close();
+await upstash.close();
+await brevo.close();
 const failed = results.filter(([ok]) => !ok).length;
 console.log(`\n${results.length - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

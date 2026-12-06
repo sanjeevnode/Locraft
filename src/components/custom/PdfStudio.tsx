@@ -7,6 +7,7 @@ import { ACCEPT } from '@/engines/kit';
 import { messageFor } from '@/engines/errors';
 import { downloadBlob } from '@/lib/download';
 import { recordUse } from '@/lib/history';
+import { countRun } from '@/lib/stats';
 import { useHandoff } from '@/lib/handoff';
 import { baseName, formatBytes } from '@/lib/format';
 import { SingleFile, Studio } from './shared';
@@ -235,7 +236,7 @@ export default function PdfStudio({ slug, name }: { slug: string; name: string }
         setResult(await applyEdits(file, objects.map((o) => ({ page: o.page, kind: o.kind as never, x: o.x, y: o.y, w: o.w, h: o.h, text: o.text, size: o.size, color: o.color, font: o.font, bold: o.bold, image: o.png ? { bytes: o.png, type: 'png' } : undefined }))));
       }
       recordUse(slug, 1);
-    } catch (e) { setError(messageFor(e).message); }
+    } catch (e) { setError(messageFor(e).message); countRun(slug, 0, 1); }
     setBusy(false);
   }
 

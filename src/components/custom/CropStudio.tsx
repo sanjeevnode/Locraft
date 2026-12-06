@@ -9,6 +9,7 @@ import { ACCEPT } from '@/engines/kit';
 import { messageFor } from '@/engines/errors';
 import { downloadBlob } from '@/lib/download';
 import { recordUse } from '@/lib/history';
+import { countRun } from '@/lib/stats';
 import { useHandoff } from '@/lib/handoff';
 import { baseName, formatBytes } from '@/lib/format';
 import { CanvasView, ErrorNote, SingleFile, Studio, useImageCanvas } from './shared';
@@ -237,7 +238,7 @@ export default function CropStudio({ slug, name }: { slug: string; name: string 
     if (!canvas || !rect || !file) return;
     setBusy(true); setNotice(null);
     try { setResults(await render(mode, canvas, rect, options, file)); recordUse(slug, 1, options); }
-    catch (e) { setNotice(messageFor(e).message); }
+    catch (e) { setNotice(messageFor(e).message); countRun(slug, 0, 1); }
     setBusy(false);
   }
 

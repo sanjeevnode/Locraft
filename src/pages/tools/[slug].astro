@@ -1,4 +1,5 @@
 ---
+import { Alert } from '@/components/ui/Alert';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ToolRunner from '@/components/tool/ToolRunner';
 import TextRunner from '@/components/tool/TextRunner';
@@ -24,7 +25,7 @@ const related = readyFirst(toolsIn(tool.category).filter((t) => t.slug !== tool.
 const lowerTitle = (t: string) => t.split(' ').map((w) => (/^[A-Z]{2,}$/.test(w) ? w : w.toLowerCase())).join(' ');
 const metaDescription = `${tool.description}. Free, private and fast: ${tool.name} runs in your browser, so your files never leave your device.`;
 ---
-<BaseLayout title={`${tool.name}: free, private, in your browser`} description={metaDescription} tabbar={!ready || runner === 'text'} active="tools">
+<BaseLayout tool={tool.slug} title={`${tool.name}: free, private, in your browser`} description={metaDescription} tabbar={!ready || runner === 'text'} active="tools">
   <div class="container">
     <header class="page-head">
       <img src={tileUrl(tool.tile)} alt="" width="88" height="88" />
@@ -38,6 +39,8 @@ const metaDescription = `${tool.description}. Free, private and fast: ${tool.nam
       <p class="lead">{tool.description}</p>
     </header>
 
+    {ready && <Alert className="tool-off" tone="warning" title={`${tool.name} is switched off for now`}>It is being fixed. Please try again later, or try one of the tools below.</Alert>}
+    <div class="tool-live">
     {ready && runner === 'text' ? (
       <TextRunner client:load slug={tool.slug} name={tool.name} />
     ) : ready && runner === 'custom' ? (
@@ -54,6 +57,7 @@ const metaDescription = `${tool.description}. Free, private and fast: ${tool.nam
         </div>
       </section>
     )}
+    </div>
 
     {ready && runner === 'text' && (
       <section class="howto" aria-label="How it works">
