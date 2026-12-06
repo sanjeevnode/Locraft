@@ -1,10 +1,11 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ToolRunner from '@/components/tool/ToolRunner';
+import TextRunner from '@/components/tool/TextRunner';
 import ToolGrid from '@/components/home/ToolGrid';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { TOOLS, categoryById, categoryUrl, tileUrl, toolsIn, type Tool } from '@/tools/registry';
+import { RUNNER, TOOLS, categoryById, categoryUrl, tileUrl, toolsIn, type Tool } from '@/tools/registry';
 import { readyFirst } from '@/tools/search';
 import { SITE } from '@/lib/site';
 
@@ -14,10 +15,11 @@ export function getStaticPaths() {
 const { tool } = Astro.props as { tool: Tool };
 const category = categoryById.get(tool.category)!;
 const ready = tool.status === 'available';
+const runner = RUNNER[tool.slug];
 const related = readyFirst(toolsIn(tool.category).filter((t) => t.slug !== tool.slug)).slice(0, 4).map((t) => t.slug);
 const metaDescription = `${tool.description} Free, private and fast: ${tool.name} runs in your browser, so your files never leave your device.`;
 ---
-<BaseLayout title={`${tool.name}: free, private, in your browser`} description={metaDescription} tabbar={!ready} active="tools">
+<BaseLayout title={`${tool.name}: free, private, in your browser`} description={metaDescription} tabbar={!ready || runner === 'text'} active="tools">
   <div class="container">
     <header class="page-head">
       <img src={tileUrl(tool.tile)} alt="" width="88" height="88" />
@@ -31,7 +33,9 @@ const metaDescription = `${tool.description} Free, private and fast: ${tool.name
       <p class="lead">{tool.description}</p>
     </header>
 
-    {ready ? (
+    {ready && runner === 'text' ? (
+      <TextRunner client:load slug={tool.slug} name={tool.name} />
+    ) : ready ? (
       <ToolRunner client:load slug={tool.slug} name={tool.name} />
     ) : (
       <section class="soon-panel" aria-label="Coming soon">
@@ -44,7 +48,14 @@ const metaDescription = `${tool.description} Free, private and fast: ${tool.name
       </section>
     )}
 
-    {ready && (
+    {ready && runner === 'text' && (
+      <section class="howto" aria-label="How it works">
+        <div><b>1. Type or paste</b><p>Or open a file from your device. Nothing you type leaves this tab.</p></div>
+        <div><b>2. See the result live</b><p>It updates as you type. Change the settings any time.</p></div>
+        <div><b>3. Copy or download</b><p>Copy the result with one tap, or save it as a file.</p></div>
+      </section>
+    )}
+    {ready && runner !== 'text' && (
       <section class="howto" aria-label="How it works">
         <div><b>1. Add your files</b><p>Drop them in or choose them from your device. Add as many as you like.</p></div>
         <div><b>2. Pick settings</b><p>The defaults work well. Change them only if you need to.</p></div>

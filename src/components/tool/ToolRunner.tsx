@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/Button';
 import { Dropzone } from '@/components/ui/Dropzone';
 import { FileItem } from '@/components/ui/FileItem';
 import { Icon } from '@/components/ui/Icon';
-import { defaultOptions, engineFor, type Options, type OptionSpec, type Output } from '@/engines';
+import { defaultOptions, engineFor, type Options, type Output } from '@/engines';
+import { Field } from './Field';
 import { messageFor } from '@/engines/errors';
 import { downloadBlob } from '@/lib/download';
 import { formatBytes, formatChange, formatLabel } from '@/lib/format';
@@ -14,49 +15,6 @@ interface Item { id: string; file: File; status: Status; progress: number; outpu
 
 let counter = 0;
 const newId = () => `f${Date.now().toString(36)}${(counter++).toString(36)}`;
-
-function Field({ spec, value, onChange }: { spec: OptionSpec; value: string | number | boolean; onChange: (v: string | number | boolean) => void }) {
-  const id = `opt-${spec.id}`;
-  if (spec.kind === 'segmented') {
-    return (
-      <div className="field">
-        <span className="field__label" id={`${id}-label`}>{spec.label}</span>
-        <div className="seg" role="radiogroup" aria-labelledby={`${id}-label`}>
-          {spec.choices.map((c) => (
-            <button key={c.value} type="button" role="radio" aria-checked={value === c.value} className={value === c.value ? 'on' : undefined} onClick={() => onChange(c.value)}>
-              {c.label}
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-  if (spec.kind === 'range') {
-    return (
-      <div className="field">
-        <div className="field__row"><label className="field__label" htmlFor={id}>{spec.label}</label><span className="field__value">{value}{spec.suffix}</span></div>
-        <input id={id} className="range" type="range" min={spec.min} max={spec.max} step={spec.step} value={Number(value)} onChange={(e) => onChange(Number(e.target.value))} />
-      </div>
-    );
-  }
-  if (spec.kind === 'number') {
-    return (
-      <div className="field">
-        <label className="field__label" htmlFor={id}>{spec.label}</label>
-        <div className="number">
-          <input id={id} type="number" inputMode="numeric" min={spec.min} max={spec.max} value={Number(value)} onChange={(e) => onChange(Math.max(spec.min, Math.min(spec.max, Number(e.target.value) || 0)))} />
-          {spec.suffix ? <span>{spec.suffix}</span> : null}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="field field__row">
-      <span className="field__label" id={`${id}-label`}>{spec.label}</span>
-      <button type="button" role="switch" aria-checked={Boolean(value)} aria-labelledby={`${id}-label`} className="switch" onClick={() => onChange(!value)} />
-    </div>
-  );
-}
 
 /** Runs one tool on the user's files, entirely in this browser tab. */
 export default function ToolRunner({ slug, name }: { slug: string; name: string }) {

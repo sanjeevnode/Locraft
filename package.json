@@ -19,14 +19,23 @@
     "@astrojs/sitemap": "^3.7.7",
     "astro": "^7.4.14",
     "fflate": "^0.8.3",
+    "hash-wasm": "^4.13.0",
+    "heic-to": "^1.6.7",
+    "js-yaml": "^5.5.0",
+    "marked": "^18.4.0",
     "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "turndown": "^7.2.5",
+    "utif": "^3.1.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@types/js-yaml": "^4.0.9",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/turndown": "^5.0.6",
     "playwright": "^1.63.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"

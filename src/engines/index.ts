@@ -9,7 +9,9 @@ export type OptionSpec =
   | { kind: 'segmented'; id: string; label: string; choices: { value: string; label: string }[]; default: string; when?: (o: Options) => boolean }
   | { kind: 'range'; id: string; label: string; min: number; max: number; step: number; default: number; suffix?: string; when?: (o: Options) => boolean }
   | { kind: 'number'; id: string; label: string; min: number; max: number; default: number; suffix?: string; when?: (o: Options) => boolean }
-  | { kind: 'toggle'; id: string; label: string; default: boolean; when?: (o: Options) => boolean };
+  | { kind: 'toggle'; id: string; label: string; default: boolean; when?: (o: Options) => boolean }
+  | { kind: 'select'; id: string; label: string; choices: { value: string; label: string }[]; default: string; when?: (o: Options) => boolean }
+  | { kind: 'text'; id: string; label: string; default: string; placeholder?: string; mono?: boolean; when?: (o: Options) => boolean };
 
 export interface Output { blob: Blob; name: string }
 type Progress = (fraction: number) => void;
@@ -183,6 +185,6 @@ export function engineFor(slug: string): Engine | undefined {
   return ENGINES[slug]?.();
 }
 
-export function defaultOptions(engine: Engine): Options {
+export function defaultOptions(engine: { options: OptionSpec[] }): Options {
   return Object.fromEntries(engine.options.map((o) => [o.id, o.default]));
 }

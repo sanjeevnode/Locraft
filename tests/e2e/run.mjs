@@ -170,6 +170,50 @@ await test('a damaged file shows a clear error', async () => {
   assert(await page.getByText('could not be opened as an image').isVisible(), 'error message');
 });
 
+async function textTool(slug, input) {
+  await page.goto(`${BASE}/tools/${slug}`);
+  if (input !== undefined) await page.locator('.text-panels textarea').first().fill(input);
+}
+const outputText = () => page.locator('.text-panels textarea[readonly]').inputValue();
+
+await test('JSON Formatter formats live and points at errors', async () => {
+  await textTool('json-formatter', '{"b":1,"a":[1,2]}');
+  await page.waitForFunction(() => document.querySelector('.text-panels textarea[readonly]')?.value.includes('"b": 1'));
+  await page.locator('.text-panels textarea').first().fill('{\n  "a": 1,\n  "b": }');
+  await page.getByText('Line 3, column 8: A value is missing here').waitFor({ timeout: 5000 });
+});
+
+await test('XML to JSON groups repeated elements', async () => {
+  await textTool('xml-to-json', '<a x="1"><b>t</b><b>u</b></a>');
+  await page.waitForFunction(() => document.querySelector('.text-panels textarea[readonly]')?.value.includes('"@x"'));
+  const out = JSON.parse(await outputText());
+  assert(JSON.stringify(out) === JSON.stringify({ a: { '@x': '1', b: ['t', 'u'] } }), JSON.stringify(out));
+});
+
+await test('HTML Entity Decoder decodes safely', async () => {
+  await textTool('html-entity-decoder', '&lt;b&gt; &amp; &#8212; &copy;');
+  await page.waitForFunction(() => document.querySelector('.text-panels textarea[readonly]')?.value === '<b> & — ©');
+});
+
+await test('Color Converter understands colour names', async () => {
+  await textTool('color-converter', 'rebeccapurple');
+  await page.getByText('#663399').waitFor({ timeout: 5000 });
+});
+
+await test('Word Counter shows live counts', async () => {
+  await textTool('word-counter', 'One two three. Four!');
+  await page.locator('.stat', { hasText: 'Words' }).getByText('4').waitFor({ timeout: 5000 });
+});
+
+await test('UUID Generator makes valid UUIDs and downloads them', async () => {
+  await textTool('uuid-generator');
+  await page.waitForFunction(() => (document.querySelector('.text-panels textarea[readonly]')?.value.split('\n').length || 0) === 5);
+  const lines = (await outputText()).split('\n');
+  assert(lines.every((l) => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(l)), lines.join(','));
+  const out = await download(page, () => page.getByRole('button', { name: 'Download' }).click());
+  assert(out.name === 'uuids.txt' && out.bytes.toString().split('\n').length === 5, out.name);
+});
+
 await test('coming-soon tools explain themselves', async () => {
   await page.goto(`${BASE}/tools/heic-to-jpg`);
   assert(await page.getByRole('heading', { name: 'HEIC to JPG is coming soon' }).isVisible(), 'heading');
@@ -179,7 +223,7 @@ await test('pages send no requests to other sites', async () => {
   const foreign = [];
   const p2 = await context.newPage();
   p2.on('request', (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) foreign.push(r.url()); });
-  for (const path of ['/', '/tools/png-to-jpg', '/tools/pdf-merger', '/category/image', '/about']) await p2.goto(BASE + path, { waitUntil: 'networkidle' });
+  for (const path of ['/', '/tools/png-to-jpg', '/tools/pdf-merger', '/tools/json-formatter', '/tools/markdown-to-html', '/category/image', '/about']) await p2.goto(BASE + path, { waitUntil: 'networkidle' });
   await p2.close();
   assert(foreign.length === 0, `foreign requests: ${foreign.join(', ')}`);
 });
@@ -223,7 +267,7 @@ await test('phone file rows stay two lines next to a square tile', async () => {
 
 await test('phone layout has no sideways scrolling', async () => {
   const phone = await browser.newPage({ viewport: { width: 375, height: 800 }, deviceScaleFactor: 1 });
-  for (const path of ['/', '/tools/png-to-jpg', '/category/pdf', '/about']) {
+  for (const path of ['/', '/tools/png-to-jpg', '/tools/json-formatter', '/tools/color-converter', '/category/pdf', '/about']) {
     await phone.goto(BASE + path);
     const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert(overflow <= 0, `${path} overflows by ${overflow}px`);

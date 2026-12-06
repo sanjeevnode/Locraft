@@ -47,13 +47,26 @@ const CATEGORY_TILE: Record<Category, TileName> = {
   image: 'category-image', pdf: 'category-pdf', document: 'category-document', archive: 'category-archive', text: 'category-text', dev: 'category-developer',
 };
 
-/** Tools that already work. Everything else shows a "coming soon" page. */
-export const AVAILABLE = new Set([
+/** Which interface runs each working tool. Tools not listed show a "coming soon" page. */
+export type Runner = 'file' | 'text' | 'inspect';
+const FILE_TOOLS = [
   'jpg-to-png', 'png-to-jpg', 'jpg-to-webp', 'png-to-webp', 'webp-to-jpg', 'webp-to-png', 'avif-to-jpg', 'avif-to-png',
   'bmp-to-jpg', 'bmp-to-png', 'svg-to-png', 'svg-to-jpg', 'gif-to-png', 'ico-to-png',
   'image-resizer', 'image-compressor', 'image-rotator', 'image-flipper', 'image-grayscale-converter',
   'image-to-pdf', 'pdf-merger',
+];
+const TEXT_TOOLS = [
+  'text-case-converter', 'text-formatter', 'text-cleaner', 'duplicate-line-remover', 'text-sorter', 'word-counter', 'character-counter',
+  'json-formatter', 'json-validator', 'json-minifier', 'xml-formatter', 'xml-validator', 'xml-to-json', 'yaml-to-json',
+  'base64-encoder', 'base64-decoder', 'url-encoder', 'url-decoder', 'html-entity-encoder', 'html-entity-decoder',
+  'markdown-to-html', 'html-to-markdown', 'regex-tester', 'lorem-ipsum-generator',
+  'uuid-generator', 'jwt-decoder', 'url-parser', 'hash-generator', 'timestamp-converter', 'color-converter',
+];
+const INSPECT_TOOLS: string[] = [];
+export const RUNNER: Record<string, Runner> = Object.fromEntries([
+  ...FILE_TOOLS.map((s) => [s, 'file']), ...TEXT_TOOLS.map((s) => [s, 'text']), ...INSPECT_TOOLS.map((s) => [s, 'inspect']),
 ]);
+export const AVAILABLE = new Set(Object.keys(RUNNER));
 
 type Row = [name: string, description: string, formats: string, tile: TileCode];
 type Section = { category: Category; group: string; rows: Row[] };
