@@ -21,3 +21,4 @@ npm-debug.log*
 
 # runtime assets copied from node_modules at build time
 public/vendor/
+tests/e2e/.scratch/

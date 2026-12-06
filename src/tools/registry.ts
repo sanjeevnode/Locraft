@@ -48,7 +48,7 @@ const CATEGORY_TILE: Record<Category, TileName> = {
 };
 
 /** Which interface runs each working tool. Tools not listed show a "coming soon" page. */
-export type Runner = 'file' | 'text' | 'inspect';
+export type Runner = 'file' | 'text' | 'inspect' | 'custom';
 const FILE_TOOLS = [
   'jpg-to-png', 'png-to-jpg', 'jpg-to-webp', 'png-to-webp', 'webp-to-jpg', 'webp-to-png', 'avif-to-jpg', 'avif-to-png',
   'bmp-to-jpg', 'bmp-to-png', 'svg-to-png', 'svg-to-jpg', 'gif-to-png', 'ico-to-png',
@@ -60,6 +60,11 @@ const FILE_TOOLS = [
   'zip-creator', 'zip-extractor', 'tar-extractor', 'gzip-extractor', 'file-compressor', 'file-splitter', 'file-merger',
   'file-renamer', 'batch-file-renamer', 'file-hash-generator', 'file-checksum-verifier', 'file-size-calculator',
   'mime-type-detector', 'file-format-detector',
+  // Milestone 3: image editing and utilities
+  'image-sharpener', 'image-blur-tool', 'image-brightness-adjuster', 'image-contrast-adjuster', 'image-color-adjuster',
+  'image-enhancer', 'image-watermark-tool', 'image-border-tool', 'image-upscaler', 'image-background-remover', 'image-background-changer',
+  'image-to-base64', 'image-metadata-viewer', 'image-metadata-remover', 'image-dimensions-viewer', 'image-to-text-ocr',
+  'image-comparison', 'image-collage-maker', 'image-joiner', 'image-splitter', 'favicon-generator', 'qr-code-reader',
 ];
 const TEXT_TOOLS = [
   'text-case-converter', 'text-formatter', 'text-cleaner', 'duplicate-line-remover', 'text-sorter', 'word-counter', 'character-counter',
@@ -67,10 +72,12 @@ const TEXT_TOOLS = [
   'base64-encoder', 'base64-decoder', 'url-encoder', 'url-decoder', 'html-entity-encoder', 'html-entity-decoder',
   'markdown-to-html', 'html-to-markdown', 'regex-tester', 'lorem-ipsum-generator',
   'uuid-generator', 'jwt-decoder', 'url-parser', 'hash-generator', 'timestamp-converter', 'color-converter',
+  'qr-code-generator', 'base64-to-image', 'csv-to-json', 'json-to-csv', 'text-comparison-tool', 'json-viewer',
+  'html-formatter', 'css-minifier', 'javascript-minifier', 'sql-formatter',
 ];
-const INSPECT_TOOLS: string[] = [];
+const CUSTOM_TOOLS = ['image-cropper', 'passport-photo-maker', 'profile-picture-maker', 'image-color-picker'];
 export const RUNNER: Record<string, Runner> = Object.fromEntries([
-  ...FILE_TOOLS.map((s) => [s, 'file']), ...TEXT_TOOLS.map((s) => [s, 'text']), ...INSPECT_TOOLS.map((s) => [s, 'inspect']),
+  ...FILE_TOOLS.map((s) => [s, 'file']), ...TEXT_TOOLS.map((s) => [s, 'text']), ...CUSTOM_TOOLS.map((s) => [s, 'custom']),
 ]);
 export const AVAILABLE = new Set(Object.keys(RUNNER));
 

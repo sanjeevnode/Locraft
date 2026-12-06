@@ -1,61 +1,16 @@
 // Which engine runs each working tool, what it accepts, and the settings it shows.
 import type { OutputType } from './image';
-import { baseName, formatBytes } from '@/lib/format';
+import { baseName, extensionOf, formatBytes } from '@/lib/format';
 import { ToolError } from './errors';
+import { ACCEPT, plural, type Engine, type EachEngine, type ExpandEngine, type InspectEngine, type Options, type OptionSpec } from './kit';
+import { IMAGE_ENGINES } from './defs/image';
+import { PDF_ENGINES } from './defs/pdf';
+import { DOC_ENGINES } from './defs/docs';
+import { MORE_ENGINES } from './defs/more';
 
-export type OptionValue = string | number | boolean;
-export type Options = Record<string, OptionValue>;
+export * from './kit';
 
-export type OptionSpec =
-  | { kind: 'segmented'; id: string; label: string; choices: { value: string; label: string }[]; default: string; when?: (o: Options) => boolean }
-  | { kind: 'range'; id: string; label: string; min: number; max: number; step: number; default: number; suffix?: string; when?: (o: Options) => boolean }
-  | { kind: 'number'; id: string; label: string; min: number; max: number; default: number; suffix?: string; when?: (o: Options) => boolean }
-  | { kind: 'toggle'; id: string; label: string; default: boolean; when?: (o: Options) => boolean }
-  | { kind: 'select'; id: string; label: string; choices: { value: string; label: string }[]; default: string; when?: (o: Options) => boolean }
-  | { kind: 'text'; id: string; label: string; default: string; placeholder?: string; mono?: boolean; when?: (o: Options) => boolean };
-
-export interface Output { blob: Blob; name: string }
-type Progress = (fraction: number) => void;
-
-interface Base {
-  /** Input file types for the file picker. */
-  accept: string;
-  /** Shown under the dropzone. */
-  acceptLabel: string;
-  options: OptionSpec[];
-  /** Label of the main button, e.g. "Convert 3 files". */
-  action: (count: number) => string;
-}
-export interface EachEngine extends Base { mode: 'each'; run: (file: File, o: Options, progress: Progress) => Promise<Output> }
-export interface CombineEngine extends Base { mode: 'combine'; minFiles: number; run: (files: File[], o: Options, progress: Progress) => Promise<Output> }
-/** One input file → several results (split PDFs, one image per page, extracted archives). */
-export interface ExpandEngine extends Base { mode: 'expand'; run: (file: File, o: Options, progress: Progress) => Promise<Output[]> }
-export interface InspectResult { rows: [label: string, value: string][]; tone?: 'success' | 'warning' | 'danger'; note?: string }
-/** Reads facts about each file (hashes, sizes, types) instead of producing new files. */
-export interface InspectEngine extends Base { mode: 'inspect'; run: (file: File, o: Options, progress: Progress) => Promise<InspectResult>; summary?: (files: File[]) => string }
-export type Engine = EachEngine | CombineEngine | ExpandEngine | InspectEngine;
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const image = () => import('./image');
-
-const ACCEPT = {
-  JPG: { types: 'image/jpeg,.jpg,.jpeg,.jfif', label: 'JPG · JPEG · JFIF' },
-  PNG: { types: 'image/png,.png', label: 'PNG' },
-  WEBP: { types: 'image/webp,.webp', label: 'WebP' },
-  AVIF: { types: 'image/avif,.avif', label: 'AVIF' },
-  BMP: { types: 'image/bmp,.bmp', label: 'BMP' },
-  GIF: { types: 'image/gif,.gif', label: 'GIF' },
-  ICO: { types: 'image/x-icon,image/vnd.microsoft.icon,.ico', label: 'ICO' },
-  SVG: { types: 'image/svg+xml,.svg', label: 'SVG' },
-  HEIC: { types: 'image/heic,image/heif,.heic,.heif', label: 'HEIC · HEIF' },
-  TIFF: { types: 'image/tiff,.tif,.tiff', label: 'TIFF · TIF' },
-  IMAGES: { types: 'image/jpeg,image/png,image/webp,image/avif,image/bmp,image/gif,.jpg,.jpeg,.png,.webp,.avif,.bmp,.gif', label: 'JPG · PNG · WebP · AVIF · BMP · GIF' },
-  PDF: { types: 'application/pdf,.pdf', label: 'PDF' },
-  ANY: { types: '', label: 'Any file' },
-  ZIP: { types: 'application/zip,.zip', label: 'ZIP' },
-  TAR: { types: 'application/x-tar,application/gzip,.tar,.tgz,.tar.gz', label: 'TAR · TAR.GZ · TGZ' },
-  GZ: { types: 'application/gzip,.gz,.tgz', label: 'GZ · TGZ' },
-} as const;
 
 const quality = (def: number, when?: (o: Options) => boolean): OptionSpec =>
   ({ kind: 'range', id: 'quality', label: 'Quality', min: 40, max: 100, step: 1, default: def, suffix: '%', when });
@@ -160,7 +115,6 @@ function detector(kind: 'mime' | 'format'): InspectEngine {
     action: (n) => `Check ${plural(n, 'file')}`,
     run: async (file) => {
       const { detectFile, mimeForExtension } = await files_();
-      const { extensionOf } = await import('@/lib/format');
       const d = await detectFile(file);
       const ext = extensionOf(file.name);
       const expectedMime = mimeForExtension(file.name);
@@ -174,7 +128,7 @@ function detector(kind: 'mime' | 'format'): InspectEngine {
   };
 }
 
-export const ENGINES: Record<string, () => Engine> = {
+const BASE_ENGINES: Record<string, () => Engine> = {
   'jpg-to-png': () => convert('JPG', 'image/png'),
   'png-to-jpg': () => convert('PNG', 'image/jpeg'),
   'jpg-to-webp': () => convert('JPG', 'image/webp'),
@@ -412,10 +366,8 @@ export const ENGINES: Record<string, () => Engine> = {
   }),
 };
 
+export const ENGINES: Record<string, () => Engine> = { ...BASE_ENGINES, ...IMAGE_ENGINES, ...PDF_ENGINES, ...DOC_ENGINES, ...MORE_ENGINES };
+
 export function engineFor(slug: string): Engine | undefined {
   return ENGINES[slug]?.();
-}
-
-export function defaultOptions(engine: { options: OptionSpec[] }): Options {
-  return Object.fromEntries(engine.options.map((o) => [o.id, o.default]));
 }

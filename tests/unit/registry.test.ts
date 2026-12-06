@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AVAILABLE, CATEGORIES, POPULAR, TOOLS, slugify, toolBySlug, toolsIn } from '@/tools/registry';
+import { AVAILABLE, CATEGORIES, POPULAR, RUNNER, TOOLS, slugify, toolBySlug, toolsIn } from '@/tools/registry';
+import { ENGINES } from '@/engines';
+import { CUSTOM_TOOLS } from '@/components/custom/CustomTool';
 
 describe('tool registry', () => {
   it('lists all 158 planned tools', () => {
@@ -24,6 +26,14 @@ describe('tool registry', () => {
   it('marks only real slugs as available, and popular tools are available', () => {
     for (const slug of AVAILABLE) expect(toolBySlug.get(slug)?.status, slug).toBe('available');
     for (const slug of POPULAR) expect(toolBySlug.get(slug)?.status, slug).toBe('available');
+  });
+
+  it('gives every file tool an engine and every hands-on tool an editor', () => {
+    for (const [slug, kind] of Object.entries(RUNNER)) {
+      if (kind === 'file') expect(ENGINES[slug], slug).toBeTypeOf('function');
+      if (kind === 'custom') expect(CUSTOM_TOOLS, slug).toContain(slug);
+    }
+    for (const slug of Object.keys(ENGINES)) expect(RUNNER[slug], `${slug} has an engine but is not listed`).toBe('file');
   });
 
   it('makes clean slugs', () => {

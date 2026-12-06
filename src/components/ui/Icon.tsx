@@ -42,6 +42,19 @@ const ICONS = {
   copy: [['rect', { x: 8, y: 8, width: 12, height: 12, rx: 2 }], ['path', { d: 'M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2' }]],
   sparkle: [['path', { d: 'M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.5 2.5M15.2 15.2l2.5 2.5M6.3 17.7l2.5-2.5M15.2 8.8l2.5-2.5' }]],
   globe: [['circle', { cx: 12, cy: 12, r: 9 }], ['path', { d: 'M3 12h18' }], ['path', { d: 'M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z' }]],
+  'rotate-cw': [['path', { d: 'M20 12a8 8 0 1 1-2.3-5.7L20 8.5' }], ['path', { d: 'M20 3.5v5h-5' }]],
+  plus: [['path', { d: 'M12 5v14M5 12h14' }]],
+  minus: [['path', { d: 'M5 12h14' }]],
+  trash: [['path', { d: 'M4 7h16' }], ['path', { d: 'M10 11v6M14 11v6' }], ['path', { d: 'M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12' }], ['path', { d: 'M9 7V4h6v3' }]],
+  pen: [['path', { d: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z' }], ['path', { d: 'm13.5 6.5 4 4' }]],
+  type: [['path', { d: 'M5 7V5h14v2' }], ['path', { d: 'M12 5v14' }], ['path', { d: 'M9 19h6' }]],
+  square: [['rect', { x: 4, y: 4, width: 16, height: 16, rx: 2 }]],
+  eraser: [['path', { d: 'M7 21h13' }], ['path', { d: 'm5 15 9-9a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8l-8 8H8l-3-3a1.4 1.4 0 0 1 0-2z' }]],
+  undo: [['path', { d: 'M9 14 4 9l5-5' }], ['path', { d: 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11' }]],
+  crop: [['path', { d: 'M6 2v14a2 2 0 0 0 2 2h14' }], ['path', { d: 'M18 22V8a2 2 0 0 0-2-2H2' }]],
+  pipette: [['path', { d: 'm2 22 1-1h3l9-9' }], ['path', { d: 'M3 21v-3l9-9' }], ['path', { d: 'm15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3z' }]],
+  'zoom-in': [['circle', { cx: 11, cy: 11, r: 7 }], ['path', { d: 'm20 20-4-4M11 8v6M8 11h6' }]],
+  'zoom-out': [['circle', { cx: 11, cy: 11, r: 7 }], ['path', { d: 'm20 20-4-4M8 11h6' }]],
 } satisfies Record<string, Shape[]>;
 
 export type IconName = keyof typeof ICONS;

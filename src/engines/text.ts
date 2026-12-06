@@ -1,5 +1,6 @@
 // Text and developer tools. Everything runs on this device; heavy libraries load only for the tools that need them.
-import type { Options, OptionSpec } from './index';
+import type { Options, OptionSpec } from './kit';
+import { MORE_TEXT_ENGINES } from './defs/text-more';
 
 export interface TextResult {
   output?: string;
@@ -9,11 +10,22 @@ export interface TextResult {
   rows?: [label: string, value: string][];
   message?: { tone: 'success' | 'danger' | 'info' | 'warning'; title: string; text?: string };
   swatch?: string;
+  /** A file result (QR code, decoded image…): previewed when it is an image, with a Download button. */
+  file?: { blob: Blob; name: string };
+  /** Differences between two texts, in order. */
+  diff?: { parts: { value: string; added?: boolean; removed?: boolean }[]; lines: boolean };
+  /** Parsed data shown as a collapsible tree. */
+  tree?: unknown;
 }
 
 export interface TextEngine {
-  /** 'none' = a generator with no input. */
-  input: 'text' | 'none';
+  /** 'none' = a generator with no input. 'pair' = two inputs to compare. */
+  input: 'text' | 'none' | 'pair';
+  /** Labels of the two inputs (pair only). */
+  labels?: [string, string];
+  /** Example for the second input (pair only). */
+  sample2?: string;
+
   placeholder?: string;
   sample?: string;
   /** File types the "Open file" button accepts. */
@@ -21,7 +33,7 @@ export interface TextEngine {
   options: OptionSpec[];
   /** Label of the generate button (generators only). */
   action?: string;
-  run: (input: string, o: Options) => TextResult | Promise<TextResult>;
+  run: (input: string, o: Options, second?: string) => TextResult | Promise<TextResult>;
 }
 
 // ---------- pure helpers (unit tested) ----------
@@ -667,4 +679,4 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
   }),
 };
 
-export const textEngineFor = (slug: string) => TEXT_ENGINES[slug]?.();
+export const textEngineFor = (slug: string) => (TEXT_ENGINES[slug] ?? MORE_TEXT_ENGINES[slug])?.();

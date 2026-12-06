@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  TEXT_ENGINES, cleanText, findJsonError, convertCase, countCharacters, countWords, dedupeLines, encodeEntities, fromBase64, jsonErrorPosition,
+  TEXT_ENGINES, textEngineFor, cleanText, findJsonError, convertCase, countCharacters, countWords, dedupeLines, encodeEntities, fromBase64, jsonErrorPosition,
   lorem, parseHexOrRgb, parseTimestamp, relativeTime, rgbToHsl, rgbToOklch, sortLines, toBase64, uuid, wrapText,
 } from '@/engines/text';
 import { RUNNER } from '@/tools/registry';
@@ -86,7 +86,7 @@ describe('text helpers', () => {
 
 describe('text engines', () => {
   it('every text tool in the registry has an engine', () => {
-    for (const [slug, kind] of Object.entries(RUNNER)) if (kind === 'text') expect(TEXT_ENGINES[slug], slug).toBeTypeOf('function');
+    for (const [slug, kind] of Object.entries(RUNNER)) if (kind === 'text') expect(textEngineFor(slug), slug).toBeTruthy();
   });
   it('formats and validates JSON', async () => {
     expect((await run('json-formatter', '{"b":1,"a":[1,2]}', { sort: true })).output).toBe('{\n  "a": [\n    1,\n    2\n  ],\n  "b": 1\n}');

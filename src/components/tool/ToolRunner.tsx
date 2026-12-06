@@ -5,11 +5,12 @@ import { Dropzone } from '@/components/ui/Dropzone';
 import { FileItem } from '@/components/ui/FileItem';
 import { Icon } from '@/components/ui/Icon';
 import { defaultOptions, engineFor, type InspectResult, type Options, type Output } from '@/engines';
-import { IconButton } from '@/components/ui/IconButton';
 import { messageFor } from '@/engines/errors';
 import { downloadBlob } from '@/lib/download';
 import { baseName, formatBytes, formatChange, formatLabel } from '@/lib/format';
 import { Field } from './Field';
+import { InfoTable } from './InfoTable';
+import { ResultPreview, previewKind } from './ResultPreview';
 
 type Status = 'queued' | 'processing' | 'done' | 'error';
 interface Item { id: string; file: File; status: Status; progress: number; outputs?: Output[]; info?: InspectResult; error?: string }
@@ -29,20 +30,33 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
   const [options, setOptions] = useState<Options>(() => (engine ? defaultOptions(engine) : {}));
   const [items, setItems] = useState<Item[]>([]);
   const [running, setRunning] = useState(false);
-  const [combined, setCombined] = useState<Output | null>(null);
+  const [combined, setCombined] = useState<{ outputs: Output[]; info?: InspectResult } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
   if (!engine) return <Alert tone="info" title="Coming soon">This tool is not ready yet.</Alert>;
 
   const perFile = engine.mode !== 'combine';
   const minFiles = engine.mode === 'combine' ? engine.minFiles : 1;
+  const maxFiles = engine.mode === 'combine' ? engine.maxFiles : undefined;
   const update = (id: string, patch: Partial<Item>) => setItems((list) => list.map((it) => (it.id === id ? { ...it, ...patch } : it)));
   const add = (files: File[]) => {
     setNotice(null);
     setCombined(null);
-    setItems((list) => [...list, ...files.map((file) => ({ id: newId(), file, status: 'queued' as Status, progress: 0 }))]);
+    // The first file can fill in settings (a PDF's current title, a workbook's sheet names…).
+    if (!items.length && files[0] && engine.prefill) {
+      engine.prefill(files[0]).then((o) => setOptions((cur) => ({ ...cur, ...o }))).catch(() => { /* keep defaults */ });
+    }
+    setItems((list) => {
+      const next = [...list, ...files.map((file) => ({ id: newId(), file, status: 'queued' as Status, progress: 0 }))];
+      return maxFiles ? next.slice(-maxFiles) : next;
+    });
+  };
+  // New settings make earlier results stale: offer to run again instead of downloading old output.
+  const settingsChanged = () => {
+    if (running) return;
+    setCombined(null);
+    setItems((list) => list.map((it) => (it.status === 'done' ? { ...it, status: 'queued', progress: 0, outputs: undefined, info: undefined } : it)));
   };
   const remove = (id: string) => { setCombined(null); setItems((list) => list.filter((it) => it.id !== id)); };
   const move = (index: number, dir: -1 | 1) => {
@@ -60,7 +74,7 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
   const doneItems = items.filter((it) => it.status === 'done' && it.outputs?.length);
   const inspected = items.filter((it) => it.status === 'done' && it.info);
   const outputs = doneItems.flatMap((it) => it.outputs!);
-  const canRun = !running && (perFile ? pending.length > 0 : items.length >= minFiles);
+  const canRun = !running && (perFile ? pending.length > 0 : items.length >= minFiles && !combined);
   const totalBefore = items.reduce((s, it) => s + it.file.size, 0);
 
   async function run() {
@@ -70,9 +84,9 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
     if (engine.mode === 'combine') {
       setItems((list) => list.map((it) => ({ ...it, status: 'processing', progress: 5, error: undefined })));
       try {
-        const output = await engine.run(items.map((it) => it.file), options, (f) => setItems((list) => list.map((it) => ({ ...it, progress: Math.round(f * 100) }))));
+        const result = await engine.run(items.map((it) => it.file), options, (f) => setItems((list) => list.map((it) => ({ ...it, progress: Math.round(f * 100) }))));
         setItems((list) => list.map((it) => ({ ...it, status: 'done', progress: 100 })));
-        setCombined(output);
+        setCombined('blob' in result ? { outputs: [result] } : result);
       } catch (err) {
         setItems((list) => list.map((it) => ({ ...it, status: 'queued', progress: 0 })));
         setNotice(messageFor(err).message);
@@ -115,8 +129,13 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
   let primary;
   if (running) {
     primary = <Button variant="primary" size="lg" block disabled>Working…</Button>;
+  } else if (!perFile && combined?.outputs.length === 1) {
+    const out = combined.outputs[0];
+    primary = <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(out.blob, out.name)}>Download {out.name}</Button>;
+  } else if (!perFile && combined && combined.outputs.length > 1) {
+    primary = <Button variant="primary" size="lg" block icon="download" onClick={() => zipAndDownload(combined.outputs, `locraft-${slug}.zip`)}>Download all (ZIP)</Button>;
   } else if (!perFile && combined) {
-    primary = <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(combined.blob, combined.name)}>Download {combined.name}</Button>;
+    primary = <Button variant="primary" size="lg" block disabled icon="check">Done</Button>;
   } else if (engine.mode === 'inspect' && pending.length === 0 && inspected.length > 0) {
     primary = <Button variant="primary" size="lg" block disabled icon="check">All files checked</Button>;
   } else if (perFile && pending.length === 0 && outputs.length > 1) {
@@ -130,14 +149,14 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
   return (
     <div className={['runner', items.length ? 'runner--has-files' : ''].join(' ')}>
       <div className="runner__files">
-        <Dropzone onFiles={add} accept={engine.acceptLabel} acceptTypes={engine.accept} multiple title={items.length ? 'Drop more files' : 'Drop files here'} />
+        <Dropzone onFiles={add} accept={engine.acceptLabel} acceptTypes={engine.accept} multiple={maxFiles !== 1} title={items.length ? (maxFiles && items.length >= maxFiles ? 'Drop a file to replace' : 'Drop more files') : maxFiles === 2 ? 'Drop two files here' : 'Drop files here'} />
         {items.length > 0 && (
           <div className="file-list" aria-label="Selected files">
             {items.map((it, i) => {
               const outs = it.outputs ?? [];
               const single = outs.length === 1 ? outs[0] : undefined;
               return (
-                <div key={it.id} className={it.info ? 'inspect-item' : undefined}>
+                <div key={it.id} className="file-entry">
                 <FileItem
                   name={it.file.name}
                   size={formatBytes(it.file.size)}
@@ -153,21 +172,12 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
                   onMoveUp={!perFile && !running && i > 0 ? () => move(i, -1) : undefined}
                   onMoveDown={!perFile && !running && i < items.length - 1 ? () => move(i, 1) : undefined}
                 />
-                {it.info ? (
-                  <div className={['inspect', it.info.tone ? `inspect--${it.info.tone}` : ''].join(' ')}>
-                    {it.info.note ? <p className="inspect__note"><Icon name={it.info.tone === 'success' ? 'check-circle' : it.info.tone === 'danger' ? 'x-circle' : 'alert'} size={18} />{it.info.note}</p> : null}
-                    <div className="kv">
-                      {it.info.rows.map(([k, v], r) => (
-                        <div key={k} className="kv__row">
-                          <span className="kv__key">{k}</span>
-                          <code className="kv__value">{v}</code>
-                          <IconButton size="sm" icon={copied === `${it.id}-${r}` ? 'check' : 'copy'} label={`Copy ${k}`} onClick={async () => {
-                            try { await navigator.clipboard.writeText(v); setCopied(`${it.id}-${r}`); setTimeout(() => setCopied(null), 1500); } catch { /* clipboard blocked */ }
-                          }} />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                {it.info ? <InfoTable info={it.info} /> : null}
+                {single && engine.mode === 'each' && previewKind(single.blob, single.name) ? (
+                  <details className="preview-toggle" open={items.length === 1}>
+                    <summary>Preview</summary>
+                    <ResultPreview blob={single.blob} name={single.name} />
+                  </details>
                 ) : null}
                 </div>
               );
@@ -176,14 +186,26 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
         )}
         <div ref={resultRef} className="runner__results">
           {notice ? <Alert tone="danger" title="Could not finish">{notice}</Alert> : null}
-          {!perFile && minFiles > 1 && items.length === 1 && !running
-            ? <Alert tone="info" title={`Add at least ${minFiles} files`}>Then put them in the order you want with the arrows.</Alert>
+          {!perFile && minFiles > 1 && items.length > 0 && items.length < minFiles && !running
+            ? <Alert tone="info" title={`Add at least ${minFiles} files`}>{maxFiles === 2 ? 'Add one more file to compare with.' : 'Then put them in the order you want with the arrows.'}</Alert>
             : null}
-          {combined ? (
-            <Alert tone="success" title={`${combined.name} is ready`}
-              action={<Button size="sm" variant="secondary" icon="download" onClick={() => downloadBlob(combined.blob, combined.name)}>Download</Button>}>
-              {formatBytes(combined.blob.size)} · made from {items.length} {items.length === 1 ? 'file' : 'files'} on this device.
-            </Alert>
+          {combined?.info ? <InfoTable info={combined.info} /> : null}
+          {combined?.outputs.length === 1 ? (
+            <>
+              <Alert tone="success" title={`${combined.outputs[0].name} is ready`}
+                action={<Button size="sm" variant="secondary" icon="download" onClick={() => downloadBlob(combined.outputs[0].blob, combined.outputs[0].name)}>Download</Button>}>
+                {formatBytes(combined.outputs[0].blob.size)} · made from {items.length} {items.length === 1 ? 'file' : 'files'} on this device.
+              </Alert>
+              {previewKind(combined.outputs[0].blob, combined.outputs[0].name) ? <ResultPreview blob={combined.outputs[0].blob} name={combined.outputs[0].name} /> : null}
+            </>
+          ) : null}
+          {combined && combined.outputs.length > 1 ? (
+            <section className="result-list" aria-label="Results">
+              <h2 className="overline">Results</h2>
+              {combined.outputs.slice(0, RESULTS_SHOWN).map((o, i) => (
+                <FileItem key={`${o.name}-${i}`} name={o.name} size={formatBytes(o.blob.size)} format={formatLabel(o.name)} status="done" onDownload={() => downloadBlob(o.blob, o.name)} />
+              ))}
+            </section>
           ) : null}
           {engine.mode === 'inspect' && engine.summary && inspected.length > 1 && !running
             ? <Alert tone="info" title="Total">{engine.summary(inspected.map((it) => it.file))}</Alert>
@@ -222,8 +244,9 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
       <aside className="runner__panel" aria-label={`${name} settings`}>
         {visible.length > 0 && <h2 className="h-section">Settings</h2>}
         {visible.map((spec) => (
-          <Field key={spec.id} spec={spec} value={options[spec.id]} onChange={(v) => setOptions((o) => ({ ...o, [spec.id]: v }))} />
+          <Field key={spec.id} spec={spec} value={options[spec.id]} onChange={(v) => { setOptions((o) => ({ ...o, [spec.id]: v })); settingsChanged(); }} />
         ))}
+        {engine.note ? <p className="runner__hint"><Icon name="info" size={16} />{engine.note}</p> : null}
         <div className="runner__primary">{primary}</div>
         <p className="runner__note"><Icon name="shield" size={16} />Runs in this tab. Nothing is uploaded.</p>
       </aside>

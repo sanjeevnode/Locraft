@@ -1,7 +1,7 @@
 // End-to-end checks in a real browser: build output served locally, real files in, real files out.
 // Run with `npm run build && npm run test:e2e`. First time on a new machine: `npx playwright install chromium`.
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { deflateSync, gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
@@ -53,7 +53,10 @@ const widths = (pdf) => pdf.getPages().map((p) => Math.round(p.getWidth()));
 
 // ---------- tiny test runner ----------
 const results = [];
+// SUITE=image (etc.) runs just that suite, for quick checks while building.
+let inSuite = false;
 async function test(name, fn) {
+  if (process.env.SUITE && !inSuite && !/script errors/.test(name)) return;
   try { await fn(); results.push([true, name]); console.log(`  ✓ ${name}`); }
   catch (e) { results.push([false, name]); console.log(`  ✗ ${name}\n    ${e.message}`); }
 }
@@ -423,6 +426,18 @@ await test('phone layout has no sideways scrolling', async () => {
   }
   await phone.close();
 });
+
+// Milestone 3 suites live in their own files.
+const fixture = (name, mimeType = 'application/octet-stream') => ({ name, mimeType, buffer: readFileSync(`${FIX}${name}`) });
+const suiteContext = { test, assert, page, browser, base: BASE, uploadAndRun, download, png, png2, fixture, pngSize, makePdf, makePng, widths, ART };
+const only = process.env.SUITE;
+inSuite = true;
+for (const name of ['image', 'pdf', 'docs', 'more']) {
+  if (only && only !== name) continue;
+  const path = new URL(`./suites/${name}.mjs`, import.meta.url);
+  if (existsSync(path)) await (await import(path.href)).default(suiteContext);
+}
+inSuite = false;
 
 await test('no script errors on any visited page', async () => {
   assert(errors.length === 0, errors.join(' | '));
