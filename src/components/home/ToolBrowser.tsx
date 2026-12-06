@@ -27,6 +27,8 @@ export default function ToolBrowser({ inputId }: { inputId?: string }) {
     if (q) { setQuery(q); if (outside) outside.value = q; else inputRef.current?.focus(); }
     if (params.get('show') === 'favourites') setFilter('favourites');
     if (!outside) return;
+    // Someone may have typed before this script started: pick up what is already there.
+    if (!q && outside.value.trim()) setQuery(outside.value);
     const onInput = () => setQuery(outside.value);
     const form = outside.form;
     // With scripts on, searching filters the list in place instead of reloading the page.

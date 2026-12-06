@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { Button } from './Button';
 import { Icon } from './Icon';
 
@@ -22,6 +22,12 @@ export function Dropzone({ onFiles, accept = 'JPG, PNG, WebP', acceptTypes, maxS
   const isActive = active ?? dragging;
   const emit = (list: FileList | null | undefined) => { if (list && list.length) onFiles?.(Array.from(list)); };
   const open = () => inputRef.current?.click();
+  // The page is drawn before its script runs: a file chosen in that moment is still on the input, so take it now.
+  useEffect(() => {
+    const el = inputRef.current;
+    if (el?.files?.length) { emit(el.files); el.value = ''; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <div
       className={['lc-drop', isActive && 'lc-drop--active', className].filter(Boolean).join(' ')}
