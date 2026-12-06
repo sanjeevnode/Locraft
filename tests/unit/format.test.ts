@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { formatBytes, formatChange, formatLabel, splitFileName } from '@/lib/format';
 
 describe('file name splitting for middle truncation', () => {
-  it('keeps the last 4 characters and the extension in the tail', () => {
+  it('keeps the last word-like part and the extension in the tail', () => {
+    expect(splitFileName('quarterly-report-2026-page-1.jpg')).toEqual({ head: 'quarterly-report-2026-', tail: 'page-1.jpg' });
+    expect(splitFileName('IMG_20261206_143512_1234.png')).toEqual({ head: 'IMG_20261206_143512_', tail: '1234.png' });
     expect(splitFileName('goa-sunset-2026.png')).toEqual({ head: 'goa-sunset-', tail: '2026.png' });
     expect(splitFileName('IMG_20261206_1234.jpeg')).toEqual({ head: 'IMG_20261206_', tail: '1234.jpeg' });
   });
@@ -12,7 +14,8 @@ describe('file name splitting for middle truncation', () => {
     expect(splitFileName('.env')).toEqual({ head: '.', tail: 'env' });
   });
   it('treats long "extensions" as part of the name', () => {
-    expect(splitFileName('report.final-version')).toEqual({ head: 'report.final-ver', tail: 'sion' });
+    expect(splitFileName('report.final-version')).toEqual({ head: 'report.final-', tail: 'version' });
+    expect(splitFileName('abcdefghijklmnop.txt')).toEqual({ head: 'abcdefghijkl', tail: 'mnop.txt' });
   });
 });
 

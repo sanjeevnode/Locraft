@@ -55,6 +55,8 @@ const FILE_TOOLS = [
   'heic-to-jpg', 'heic-to-png', 'tiff-to-jpg', 'tiff-to-png',
   'image-resizer', 'image-compressor', 'image-rotator', 'image-flipper', 'image-grayscale-converter',
   'image-to-pdf', 'pdf-merger',
+  'pdf-splitter', 'pdf-page-extractor', 'pdf-page-remover', 'pdf-page-rotator', 'pdf-page-reorderer',
+  'pdf-to-jpg', 'pdf-to-png', 'pdf-to-text',
 ];
 const TEXT_TOOLS = [
   'text-case-converter', 'text-formatter', 'text-cleaner', 'duplicate-line-remover', 'text-sorter', 'word-counter', 'character-counter',

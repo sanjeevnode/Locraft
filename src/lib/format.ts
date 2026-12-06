@@ -33,13 +33,18 @@ export function formatLabel(name: string): string {
 
 /**
  * Splits a file name for middle truncation: the head may be cut with an ellipsis,
- * the tail (last few characters plus the extension) always stays visible.
- * "goa-sunset-2026.png" → { head: "goa-sunset-", tail: "2026.png" }
+ * the tail always stays visible. The tail is the extension plus the last word-like part of the name
+ * (up to 8 characters, starting after a "-", "_", "." or space), or the last 4 characters.
+ * "quarterly-report-2026-page-1.jpg" → { head: "quarterly-report-2026-", tail: "page-1.jpg" }
  */
-export function splitFileName(name: string, keep = 4): { head: string; tail: string } {
+export function splitFileName(name: string, max = 8, fallback = 4): { head: string; tail: string } {
   const dot = name.lastIndexOf('.');
   const ext = dot > 0 && name.length - dot <= 6 ? name.slice(dot) : '';
   const base = ext ? name.slice(0, dot) : name;
-  const n = Math.min(keep, Math.max(0, base.length - 1));
+  const last = (k: number) => { const n = Math.min(k, base.length - 1); return n > 0 ? base.slice(base.length - n) : ''; };
+  const window = last(max);
+  const sep = window.search(/[-_. ][^-_. ]/);
+  const keep = sep >= 0 ? window.slice(sep + 1) : last(fallback);
+  const n = keep.length;
   return { head: base.slice(0, base.length - n), tail: base.slice(base.length - n) + ext };
 }

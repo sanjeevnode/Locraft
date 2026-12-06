@@ -1,4 +1,4 @@
-export type ErrorCode = 'unsupported_format' | 'too_large' | 'password_protected' | 'damaged_file' | 'unknown';
+export type ErrorCode = 'unsupported_format' | 'too_large' | 'password_protected' | 'damaged_file' | 'invalid_input' | 'unknown';
 
 export class ToolError extends Error {
   constructor(public code: ErrorCode, message: string) { super(message); }

@@ -6,7 +6,9 @@
   "description": "Every file tool, on your device. Free, local-first file utilities that run entirely in the browser.",
   "author": "sanjeevnode (https://sanjeevnode.in)",
   "scripts": {
+    "predev": "node scripts/copy-vendor.mjs",
     "dev": "astro dev",
+    "prebuild": "node scripts/copy-vendor.mjs",
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",

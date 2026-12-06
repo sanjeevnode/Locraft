@@ -202,3 +202,4 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 @media (max-width: 639px) { .kv__row { grid-template-columns: 1fr auto; } .kv__key { grid-column: 1 / -1; } }
 .swatch { height: 96px; border-radius: var(--radius-md); border: 1px solid var(--line); }
 @media (max-width: 639px) { .textarea { min-height: 180px; } }
+.result-list { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-2); }

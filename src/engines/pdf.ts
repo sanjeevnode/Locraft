@@ -1,8 +1,9 @@
 // PDF tools built on pdf-lib (MIT). This module loads only when a PDF tool is used.
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, degrees } from 'pdf-lib';
+import { parsePageGroups, parsePages } from './pages';
 import { ToolError } from './errors';
 import { decodeImage, encodeCanvas, makeCanvas } from './image';
-import { extensionOf } from '@/lib/format';
+import { baseName, extensionOf } from '@/lib/format';
 
 type Progress = (fraction: number) => void;
 
@@ -83,4 +84,62 @@ export async function imagesToPdf(files: File[], size: PageSize, margin: number,
   const bytes = await doc.save();
   onProgress(1);
   return new Blob([bytes as BlobPart], { type: 'application/pdf' });
+}
+
+// ---------- page tools ----------
+
+async function newPdfFrom(src: PDFDocument, indexes: number[]): Promise<Blob> {
+  const out = await PDFDocument.create();
+  const pages = await out.copyPages(src, indexes);
+  pages.forEach((p) => out.addPage(p));
+  out.setProducer('Locraft');
+  return new Blob([(await out.save()) as BlobPart], { type: 'application/pdf' });
+}
+
+const pad = (n: number, total: number) => String(n).padStart(String(total).length, '0');
+
+export async function splitPdf(file: File, mode: 'every' | 'ranges', ranges: string, onProgress: Progress) {
+  const src = await loadPdf(file);
+  const count = src.getPageCount();
+  const groups = mode === 'every' ? src.getPageIndices().map((i) => [i]) : parsePageGroups(ranges, count);
+  const outputs: { blob: Blob; name: string }[] = [];
+  for (let g = 0; g < groups.length; g++) {
+    const pages = groups[g];
+    const label = pages.length === 1 ? `page-${pad(pages[0] + 1, count)}` : `pages-${pages[0] + 1}-${pages[pages.length - 1] + 1}`;
+    outputs.push({ blob: await newPdfFrom(src, pages), name: `${baseName(file.name)}-${label}.pdf` });
+    onProgress((g + 1) / groups.length);
+  }
+  return outputs;
+}
+
+export async function extractPages(file: File, spec: string) {
+  const src = await loadPdf(file);
+  return newPdfFrom(src, parsePages(spec, src.getPageCount()));
+}
+
+export async function removePages(file: File, spec: string) {
+  const src = await loadPdf(file);
+  const drop = new Set(parsePages(spec, src.getPageCount()));
+  const keep = src.getPageIndices().filter((i) => !drop.has(i));
+  if (!keep.length) throw new ToolError('invalid_input', 'That would remove every page. Leave at least one.');
+  return newPdfFrom(src, keep);
+}
+
+export async function rotatePages(file: File, angle: number, spec: string) {
+  const doc = await loadPdf(file);
+  for (const i of parsePages(spec, doc.getPageCount())) {
+    const page = doc.getPage(i);
+    page.setRotation(degrees((page.getRotation().angle + angle) % 360));
+  }
+  doc.setProducer('Locraft');
+  return new Blob([(await doc.save()) as BlobPart], { type: 'application/pdf' });
+}
+
+/** Puts the listed pages first, in that order; pages left out follow in their original order. */
+export async function reorderPages(file: File, spec: string) {
+  const src = await loadPdf(file);
+  if (!spec.trim()) throw new ToolError('invalid_input', 'Type the new page order, for example 3, 1, 2.');
+  const first = parsePages(spec, src.getPageCount());
+  const seen = new Set(first);
+  return newPdfFrom(src, [...first, ...src.getPageIndices().filter((i) => !seen.has(i))]);
 }

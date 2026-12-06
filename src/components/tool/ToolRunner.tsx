@@ -5,16 +5,22 @@ import { Dropzone } from '@/components/ui/Dropzone';
 import { FileItem } from '@/components/ui/FileItem';
 import { Icon } from '@/components/ui/Icon';
 import { defaultOptions, engineFor, type Options, type Output } from '@/engines';
-import { Field } from './Field';
 import { messageFor } from '@/engines/errors';
 import { downloadBlob } from '@/lib/download';
-import { formatBytes, formatChange, formatLabel } from '@/lib/format';
+import { baseName, formatBytes, formatChange, formatLabel } from '@/lib/format';
+import { Field } from './Field';
 
 type Status = 'queued' | 'processing' | 'done' | 'error';
-interface Item { id: string; file: File; status: Status; progress: number; output?: Output; error?: string }
+interface Item { id: string; file: File; status: Status; progress: number; outputs?: Output[]; error?: string }
 
 let counter = 0;
 const newId = () => `f${Date.now().toString(36)}${(counter++).toString(36)}`;
+const RESULTS_SHOWN = 60;
+
+async function zipAndDownload(outputs: Output[], name: string) {
+  const { zipFiles } = await import('@/engines/zip');
+  downloadBlob(await zipFiles(outputs.map((o) => ({ name: o.name, blob: o.blob }))), name);
+}
 
 /** Runs one tool on the user's files, entirely in this browser tab. */
 export default function ToolRunner({ slug, name }: { slug: string; name: string }) {
@@ -22,12 +28,14 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
   const [options, setOptions] = useState<Options>(() => (engine ? defaultOptions(engine) : {}));
   const [items, setItems] = useState<Item[]>([]);
   const [running, setRunning] = useState(false);
-  const [combined, setCombined] = useState<{ output: Output; before: number } | null>(null);
+  const [combined, setCombined] = useState<Output | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
   if (!engine) return <Alert tone="info" title="Coming soon">This tool is not ready yet.</Alert>;
 
+  const perFile = engine.mode !== 'combine';
+  const minFiles = engine.mode === 'combine' ? engine.minFiles : 1;
   const update = (id: string, patch: Partial<Item>) => setItems((list) => list.map((it) => (it.id === id ? { ...it, ...patch } : it)));
   const add = (files: File[]) => {
     setNotice(null);
@@ -35,72 +43,77 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
     setItems((list) => [...list, ...files.map((file) => ({ id: newId(), file, status: 'queued' as Status, progress: 0 }))]);
   };
   const remove = (id: string) => { setCombined(null); setItems((list) => list.filter((it) => it.id !== id)); };
-  const move = (index: number, dir: -1 | 1) => { setCombined(null); setItems((list) => {
-    const next = [...list];
-    const j = index + dir;
-    if (j < 0 || j >= next.length) return list;
-    [next[index], next[j]] = [next[j], next[index]];
-    return next;
-  }); };
+  const move = (index: number, dir: -1 | 1) => {
+    setCombined(null);
+    setItems((list) => {
+      const j = index + dir;
+      if (j < 0 || j >= list.length) return list;
+      const next = [...list];
+      [next[index], next[j]] = [next[j], next[index]];
+      return next;
+    });
+  };
 
-  const pending = engine.mode === 'each' ? items.filter((it) => it.status === 'queued' || it.status === 'error') : items;
-  const done = items.filter((it) => it.status === 'done' && it.output);
-  const canRun = !running && (engine.mode === 'each' ? pending.length > 0 : items.length >= engine.minFiles);
+  const pending = perFile ? items.filter((it) => it.status === 'queued' || it.status === 'error') : items;
+  const doneItems = items.filter((it) => it.status === 'done' && it.outputs?.length);
+  const outputs = doneItems.flatMap((it) => it.outputs!);
+  const canRun = !running && (perFile ? pending.length > 0 : items.length >= minFiles);
   const totalBefore = items.reduce((s, it) => s + it.file.size, 0);
 
   async function run() {
     if (!engine || !canRun) return;
     setRunning(true);
     setNotice(null);
-    if (engine.mode === 'each') {
-      for (const it of pending) {
-        update(it.id, { status: 'processing', progress: 5, error: undefined });
-        try {
-          const output = await engine.run(it.file, options, (f) => update(it.id, { progress: Math.round(f * 100) }));
-          update(it.id, { status: 'done', progress: 100, output });
-        } catch (err) {
-          update(it.id, { status: 'error', error: messageFor(err).message });
-        }
-      }
-    } else {
+    if (engine.mode === 'combine') {
       setItems((list) => list.map((it) => ({ ...it, status: 'processing', progress: 5, error: undefined })));
       try {
         const output = await engine.run(items.map((it) => it.file), options, (f) => setItems((list) => list.map((it) => ({ ...it, progress: Math.round(f * 100) }))));
         setItems((list) => list.map((it) => ({ ...it, status: 'done', progress: 100 })));
-        setCombined({ output, before: totalBefore });
+        setCombined(output);
       } catch (err) {
-        const { message } = messageFor(err);
         setItems((list) => list.map((it) => ({ ...it, status: 'queued', progress: 0 })));
-        setNotice(message);
+        setNotice(messageFor(err).message);
+      }
+    } else {
+      for (const it of pending) {
+        update(it.id, { status: 'processing', progress: 5, error: undefined });
+        try {
+          const progress = (f: number) => update(it.id, { progress: Math.round(f * 100) });
+          const result = engine.mode === 'each' ? [await engine.run(it.file, options, progress)] : await engine.run(it.file, options, progress);
+          update(it.id, { status: 'done', progress: 100, outputs: result });
+        } catch (err) {
+          update(it.id, { status: 'error', error: messageFor(err).message });
+        }
       }
     }
     setRunning(false);
     requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
   }
 
-  async function downloadAll() {
-    const { zipFiles } = await import('@/engines/zip');
-    const zip = await zipFiles(done.map((it) => ({ name: it.output!.name, blob: it.output!.blob })));
-    downloadBlob(zip, `locraft-${slug}.zip`);
-  }
+  const downloadAll = () => zipAndDownload(outputs, `locraft-${slug}.zip`);
+  const downloadItem = (it: Item) => {
+    const outs = it.outputs ?? [];
+    if (outs.length === 1) downloadBlob(outs[0].blob, outs[0].name);
+    else zipAndDownload(outs, `${baseName(it.file.name)}.zip`);
+  };
 
   const visible = engine.options.filter((o) => !o.when || o.when(options));
-  const accept = engine.acceptLabel;
-  const action = engine.action(engine.mode === 'each' ? Math.max(pending.length, 1) : Math.max(items.length, engine.minFiles));
-  const doneBefore = done.reduce((s, it) => s + it.file.size, 0);
-  const doneAfter = done.reduce((s, it) => s + (it.output?.blob.size ?? 0), 0);
+  const action = engine.action(perFile ? Math.max(pending.length, 1) : Math.max(items.length, minFiles));
+  const doneBefore = doneItems.reduce((s, it) => s + it.file.size, 0);
+  const doneAfter = outputs.reduce((s, o) => s + o.blob.size, 0);
   const failed = items.filter((it) => it.status === 'error').length;
+  const unit = engine.mode === 'expand' ? 'result' : 'file';
 
   // The main button always offers the next useful step: run, then download.
   let primary;
   if (running) {
     primary = <Button variant="primary" size="lg" block disabled>Working…</Button>;
-  } else if (engine.mode === 'combine' && combined) {
-    primary = <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(combined.output.blob, combined.output.name)}>Download {combined.output.name}</Button>;
-  } else if (engine.mode === 'each' && pending.length === 0 && done.length > 1) {
+  } else if (!perFile && combined) {
+    primary = <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(combined.blob, combined.name)}>Download {combined.name}</Button>;
+  } else if (perFile && pending.length === 0 && outputs.length > 1) {
     primary = <Button variant="primary" size="lg" block icon="download" onClick={downloadAll}>Download all (ZIP)</Button>;
-  } else if (engine.mode === 'each' && pending.length === 0 && done.length === 1) {
-    primary = <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(done[0].output!.blob, done[0].output!.name)}>Download {done[0].output!.name}</Button>;
+  } else if (perFile && pending.length === 0 && outputs.length === 1) {
+    primary = <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(outputs[0].blob, outputs[0].name)}>Download {outputs[0].name}</Button>;
   } else {
     primary = <Button variant="primary" size="lg" block disabled={!canRun} onClick={run} iconRight="arrow-right">{action}</Button>;
   }
@@ -108,60 +121,66 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
   return (
     <div className={['runner', items.length ? 'runner--has-files' : ''].join(' ')}>
       <div className="runner__files">
-        <Dropzone
-          onFiles={add}
-          accept={accept}
-          acceptTypes={engine.accept}
-          multiple
-          title={items.length ? 'Drop more files' : `Drop ${engine.mode === 'combine' && slug === 'pdf-merger' ? 'PDFs' : 'files'} here`}
-        />
+        <Dropzone onFiles={add} accept={engine.acceptLabel} acceptTypes={engine.accept} multiple title={items.length ? 'Drop more files' : 'Drop files here'} />
         {items.length > 0 && (
           <div className="file-list" aria-label="Selected files">
-            {items.map((it, i) => (
-              <FileItem
-                key={it.id}
-                name={it.file.name}
-                size={formatBytes(it.file.size)}
-                format={it.output ? formatLabel(it.output.name) : formatLabel(it.file.name)}
-                status={it.status}
-                progress={it.progress}
-                result={it.output ? formatBytes(it.output.blob.size) : undefined}
-                saved={it.output && it.output.blob.size < it.file.size ? formatChange(it.file.size, it.output.blob.size) : undefined}
-                error={it.error}
-                onDownload={engine.mode === 'each' && it.output ? () => downloadBlob(it.output!.blob, it.output!.name) : undefined}
-                onRetry={it.status === 'error' ? run : undefined}
-                onRemove={running ? undefined : () => remove(it.id)}
-                onMoveUp={engine.mode === 'combine' && !running && i > 0 ? () => move(i, -1) : undefined}
-                onMoveDown={engine.mode === 'combine' && !running && i < items.length - 1 ? () => move(i, 1) : undefined}
-              />
-            ))}
+            {items.map((it, i) => {
+              const outs = it.outputs ?? [];
+              const single = outs.length === 1 ? outs[0] : undefined;
+              return (
+                <FileItem
+                  key={it.id}
+                  name={it.file.name}
+                  size={formatBytes(it.file.size)}
+                  format={single && engine.mode === 'each' ? formatLabel(single.name) : formatLabel(it.file.name)}
+                  status={it.status}
+                  progress={it.progress}
+                  result={single ? formatBytes(single.blob.size) : outs.length > 1 ? `${outs.length} files` : undefined}
+                  saved={single && single.blob.size < it.file.size ? formatChange(it.file.size, single.blob.size) : undefined}
+                  error={it.error}
+                  onDownload={perFile && outs.length ? () => downloadItem(it) : undefined}
+                  onRetry={it.status === 'error' ? run : undefined}
+                  onRemove={running ? undefined : () => remove(it.id)}
+                  onMoveUp={!perFile && !running && i > 0 ? () => move(i, -1) : undefined}
+                  onMoveDown={!perFile && !running && i < items.length - 1 ? () => move(i, 1) : undefined}
+                />
+              );
+            })}
           </div>
         )}
         <div ref={resultRef} className="runner__results">
           {notice ? <Alert tone="danger" title="Could not finish">{notice}</Alert> : null}
-          {engine.mode === 'combine' && engine.minFiles > 1 && items.length === 1 && !running
-            ? <Alert tone="info" title={`Add at least ${engine.minFiles} files`}>Then put them in the order you want with the arrows.</Alert>
+          {!perFile && minFiles > 1 && items.length === 1 && !running
+            ? <Alert tone="info" title={`Add at least ${minFiles} files`}>Then put them in the order you want with the arrows.</Alert>
             : null}
           {combined ? (
-            <Alert
-              tone="success"
-              title={`${combined.output.name} is ready`}
-              action={<Button size="sm" variant="secondary" icon="download" onClick={() => downloadBlob(combined.output.blob, combined.output.name)}>Download</Button>}
-            >
-              {formatBytes(combined.output.blob.size)} · made from {items.length} {items.length === 1 ? 'file' : 'files'} on this device.
+            <Alert tone="success" title={`${combined.name} is ready`}
+              action={<Button size="sm" variant="secondary" icon="download" onClick={() => downloadBlob(combined.blob, combined.name)}>Download</Button>}>
+              {formatBytes(combined.blob.size)} · made from {items.length} {items.length === 1 ? 'file' : 'files'} on this device.
             </Alert>
           ) : null}
-          {engine.mode === 'each' && done.length > 0 && !running ? (
+          {perFile && outputs.length > 0 && !running ? (
             <Alert
               tone={failed ? 'warning' : 'success'}
-              title={`${done.length} ${done.length === 1 ? 'file' : 'files'} ready${failed ? `, ${failed} failed` : ''}`}
-              action={done.length > 1
+              title={`${outputs.length} ${outputs.length === 1 ? unit : `${unit}s`} ready${failed ? `, ${failed} failed` : ''}`}
+              action={outputs.length > 1
                 ? <Button size="sm" variant="secondary" icon="download" onClick={downloadAll}>Download all (ZIP)</Button>
-                : <Button size="sm" variant="secondary" icon="download" onClick={() => downloadBlob(done[0].output!.blob, done[0].output!.name)}>Download</Button>}
+                : <Button size="sm" variant="secondary" icon="download" onClick={() => downloadBlob(outputs[0].blob, outputs[0].name)}>Download</Button>}
             >
-              {formatBytes(doneBefore)} → {formatBytes(doneAfter)}{doneAfter < doneBefore ? ` (${formatChange(doneBefore, doneAfter)})` : ''}
+              {engine.mode === 'expand'
+                ? `${formatBytes(doneAfter)} in total, made on this device.`
+                : <>{formatBytes(doneBefore)} → {formatBytes(doneAfter)}{doneAfter < doneBefore ? ` (${formatChange(doneBefore, doneAfter)})` : ''}</>}
             </Alert>
           ) : null}
+          {engine.mode === 'expand' && outputs.length > 0 && (
+            <section className="result-list" aria-label="Results">
+              <h2 className="overline">Results</h2>
+              {outputs.slice(0, RESULTS_SHOWN).map((o, i) => (
+                <FileItem key={`${o.name}-${i}`} name={o.name} size={formatBytes(o.blob.size)} format={formatLabel(o.name)} status="done" onDownload={() => downloadBlob(o.blob, o.name)} />
+              ))}
+              {outputs.length > RESULTS_SHOWN && <p className="muted">And {outputs.length - RESULTS_SHOWN} more in the ZIP.</p>}
+            </section>
+          )}
         </div>
         {items.length > 0 && (
           <div className="runner__bar">

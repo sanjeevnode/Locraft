@@ -42,11 +42,13 @@ function makePng(w, h) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 const pngSize = (buf) => ({ width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) });
+/** Each page gets its own width (300, 310, 320…) so page order can be checked. */
 async function makePdf(pages) {
   const doc = await PDFDocument.create();
-  for (let i = 0; i < pages; i++) doc.addPage([300, 400]).drawText(`Page ${i + 1}`, { x: 40, y: 340, size: 24 });
+  for (let i = 0; i < pages; i++) doc.addPage([300 + i * 10, 400]).drawText(`Page ${i + 1}`, { x: 40, y: 340, size: 24 });
   return Buffer.from(await doc.save());
 }
+const widths = (pdf) => pdf.getPages().map((p) => Math.round(p.getWidth()));
 
 // ---------- tiny test runner ----------
 const results = [];
@@ -185,6 +187,71 @@ await test('Hash Generator works with the security policy on', async () => {
   await page.getByText('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad').waitFor({ timeout: 10000 });
 });
 
+const pdf3 = async () => ({ name: 'report.pdf', mimeType: 'application/pdf', buffer: await makePdf(3) });
+
+await test('PDF Splitter makes one PDF per page', async () => {
+  await uploadAndRun(page, 'pdf-splitter', [await pdf3()], /Split 1 PDF/);
+  await page.locator('.result-list .lc-file').nth(2).waitFor({ timeout: 15000 });
+  const out = await download(page, () => page.getByRole('button', { name: 'Download all (ZIP)' }).first().click());
+  const { unzipSync } = await import('fflate');
+  const names = Object.keys(unzipSync(new Uint8Array(out.bytes))).sort();
+  assert(names.join(',') === 'report-page-1.pdf,report-page-2.pdf,report-page-3.pdf', names.join(','));
+});
+
+async function pdfTool(slug, button, fill) {
+  await page.goto(`${BASE}/tools/${slug}`);
+  if (fill) await page.locator('.runner__panel input[type="text"]').fill(fill);
+  await page.locator('[data-testid="file-input"]').setInputFiles([await pdf3()]);
+  await page.getByRole('button', { name: button }).first().click();
+  await page.locator('[data-status="done"]').waitFor({ timeout: 15000 });
+  const out = await download(page, () => page.locator('.lc-file').getByRole('button', { name: 'Download' }).first().click());
+  return PDFDocument.load(out.bytes);
+}
+
+await test('PDF Page Extractor keeps the chosen pages in order', async () => {
+  const pdf = await pdfTool('pdf-page-extractor', /Extract pages from 1 PDF/, '3, 1');
+  assert(widths(pdf).join(',') === '320,300', widths(pdf).join(','));
+});
+
+await test('PDF Page Remover drops pages', async () => {
+  const pdf = await pdfTool('pdf-page-remover', /Remove pages from 1 PDF/, '2');
+  assert(widths(pdf).join(',') === '300,320', widths(pdf).join(','));
+});
+
+await test('PDF Page Rotator rotates every page', async () => {
+  const pdf = await pdfTool('pdf-page-rotator', /Rotate 1 PDF/);
+  assert(pdf.getPages().every((p) => p.getRotation().angle === 90), 'rotation');
+});
+
+await test('PDF Page Reorderer puts listed pages first', async () => {
+  const pdf = await pdfTool('pdf-page-reorderer', /Reorder 1 PDF/, '3');
+  assert(widths(pdf).join(',') === '320,300,310', widths(pdf).join(','));
+});
+
+await test('PDF Page Remover explains a page that does not exist', async () => {
+  await page.goto(`${BASE}/tools/pdf-page-remover`);
+  await page.locator('.runner__panel input[type="text"]').fill('9');
+  await page.locator('[data-testid="file-input"]').setInputFiles([await pdf3()]);
+  await page.getByRole('button', { name: /Remove pages from 1 PDF/ }).first().click();
+  await page.getByText('This PDF has 3 pages, so page 9 does not exist.').waitFor({ timeout: 15000 });
+});
+
+await test('PDF to PNG renders every page at 144 dpi', async () => {
+  await uploadAndRun(page, 'pdf-to-png', [await pdf3()], /Convert 1 PDF/);
+  await page.locator('.result-list .lc-file').nth(2).waitFor({ timeout: 30000 });
+  const out = await download(page, () => page.locator('.result-list .lc-file').first().getByRole('button', { name: 'Download' }).click());
+  const { width, height } = pngSize(out.bytes);
+  assert(out.name === 'report-page-1.png' && width === 600 && height === 800, `${out.name} ${width}×${height}`);
+});
+
+await test('PDF to Text extracts the words', async () => {
+  await uploadAndRun(page, 'pdf-to-text', [await pdf3()], /Extract text from 1 PDF/);
+  await page.locator('[data-status="done"]').waitFor({ timeout: 30000 });
+  const out = await download(page, () => page.locator('.lc-file').getByRole('button', { name: 'Download' }).click());
+  const text = out.bytes.toString();
+  assert(text.includes('Page 1') && text.includes('Page 3'), text.slice(0, 80));
+});
+
 await test('a damaged file shows a clear error', async () => {
   const bad = { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not an image') };
   await uploadAndRun(page, 'png-to-jpg', [bad], /Convert 1 file/);
@@ -245,7 +312,7 @@ await test('pages send no requests to other sites', async () => {
   const foreign = [];
   const p2 = await context.newPage();
   p2.on('request', (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) foreign.push(r.url()); });
-  for (const path of ['/', '/tools/png-to-jpg', '/tools/pdf-merger', '/tools/json-formatter', '/tools/markdown-to-html', '/category/image', '/about']) await p2.goto(BASE + path, { waitUntil: 'networkidle' });
+  for (const path of ['/', '/tools/png-to-jpg', '/tools/pdf-merger', '/tools/pdf-to-jpg', '/tools/heic-to-jpg', '/tools/json-formatter', '/tools/markdown-to-html', '/category/image', '/about']) await p2.goto(BASE + path, { waitUntil: 'networkidle' });
   await p2.close();
   assert(foreign.length === 0, `foreign requests: ${foreign.join(', ')}`);
 });
