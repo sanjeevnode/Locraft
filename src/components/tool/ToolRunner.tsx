@@ -170,14 +170,45 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
   } else if (perFile && pending.length === 0 && outputs.length === 1) {
     primary = <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(outputs[0].blob, outputs[0].name)}>Download</Button>;
   } else {
-    primary = <Button variant="primary" size="lg" block disabled={!canRun} onClick={run} iconRight="arrow-right">{action}</Button>;
+    primary = <Button variant="primary" size="lg" block disabled={!canRun} onClick={run}>{action}</Button>;
   }
 
+  // Tools with one setting or none keep it in a bar beside the main button; more settings get a side panel.
+  const side = engine.options.length >= 2 || engine.options.some((o) => o.kind === 'textarea');
+  const hasFiles = items.length > 0;
+  const fields = visible.map((spec) => (
+    <Field key={spec.id} spec={spec} value={options[spec.id]} onChange={(v) => { setOptions((o) => ({ ...o, [spec.id]: v })); settingsChanged(); }} />
+  ));
+  const note = engine.note ? <p className="runner__hint"><Icon name="info" size={16} />{engine.note}</p> : null;
+
+  // What the bar says: how many files and how big, then where they stand.
+  const count = (st: Status) => items.filter((it) => it.status === st).length;
+  const states = [
+    count('done') && `${count('done')} ready`,
+    count('processing') && `${count('processing')} working`,
+    count('queued') && (perFile ? `${count('queued')} waiting` : null),
+    count('error') && `${count('error')} failed`,
+  ].filter(Boolean).join(', ');
+  const allDone = perFile && pending.length === 0 && outputs.length > 0;
+  const summary = hasFiles ? (
+    <p className="runner__summary" aria-live="polite">
+      <b>{items.length} {items.length === 1 ? 'file' : 'files'}, {formatBytes(totalBefore)}{allDone && engine.mode === 'each' ? ` → ${formatBytes(doneAfter)}` : ''}</b>
+      <span>{!perFile && minFiles > 1 && items.length < minFiles ? `Add at least ${minFiles}` : states || (combined ? 'Done' : 'Ready')}</span>
+    </p>
+  ) : null;
+  const clear = !running ? <Button variant="ghost" size="sm" onClick={() => { setItems([]); setCombined(null); setNotice(null); }}>Clear all</Button> : null;
+  const addLabel = maxFiles === 1 ? 'Choose another file' : maxFiles && items.length >= maxFiles ? 'Replace a file' : 'Add more files';
+
   return (
-    <div className={['runner', items.length ? 'runner--has-files' : ''].join(' ')}>
+    <div className={['runner', hasFiles ? 'runner--has-files' : 'runner--empty', side ? 'runner--side' : 'runner--bar'].join(' ')}>
       <div className="runner__files">
-        <Dropzone onFiles={add} accept={engine.acceptLabel} acceptTypes={engine.accept} multiple={maxFiles !== 1} title={items.length ? (maxFiles && items.length >= maxFiles ? 'Drop a file to replace' : 'Drop more files') : maxFiles === 2 ? 'Drop two files here' : 'Drop files here'} />
-        {items.length > 0 && (
+        {hasFiles
+          ? <Dropzone compact onFiles={add} acceptTypes={engine.accept} multiple={maxFiles !== 1} title={addLabel} extra={clear} />
+          : <Dropzone onFiles={add} accept={engine.acceptLabel} acceptTypes={engine.accept} multiple={maxFiles !== 1} title={maxFiles === 2 ? 'Drop two files here' : maxFiles === 1 ? 'Drop a file here' : 'Drop files here'} buttonLabel={maxFiles === 1 ? 'Choose a file' : 'Choose files'} />}
+        {!hasFiles && !side && (fields.length || note) ? (
+          <div className="runner__panel runner__panel--row" aria-label={`${name} settings`}>{fields}{note}</div>
+        ) : null}
+        {hasFiles && (
           <div className="file-list" aria-label="Selected files">
             {items.map((it, i) => {
               const outs = it.outputs ?? [];
@@ -187,6 +218,7 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
                 <FileItem
                   name={it.file.name}
                   size={formatBytes(it.file.size)}
+                  file={single && engine.mode === 'each' && single.blob.type.startsWith('image/') ? single.blob : it.file}
                   format={single && engine.mode === 'each' ? formatLabel(single.name) : formatLabel(it.file.name)}
                   status={it.status}
                   progress={it.progress}
@@ -230,7 +262,7 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
           {combined?.outputs.length === 1 ? (
             <>
               <Alert tone="success" title={`${combined.outputs[0].name} is ready`}>
-                {formatBytes(combined.outputs[0].blob.size)} · made from {items.length} {items.length === 1 ? 'file' : 'files'} on this device.
+                {formatBytes(combined.outputs[0].blob.size)}, made from {items.length} {items.length === 1 ? 'file' : 'files'} on this device.
               </Alert>
               {previewKind(combined.outputs[0].blob, combined.outputs[0].name) ? <ResultPreview blob={combined.outputs[0].blob} name={combined.outputs[0].name} /> : null}
             </>
@@ -239,21 +271,16 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
             <section className="result-list" aria-label="Results">
               <h2 className="overline">Results</h2>
               {combined.outputs.slice(0, RESULTS_SHOWN).map((o, i) => (
-                <FileItem key={`${o.name}-${i}`} name={o.name} size={formatBytes(o.blob.size)} format={formatLabel(o.name)} status="done" onDownload={() => downloadBlob(o.blob, o.name)} />
+                <FileItem key={`${o.name}-${i}`} name={o.name} size={formatBytes(o.blob.size)} file={o.blob} format={formatLabel(o.name)} status="done" onDownload={() => downloadBlob(o.blob, o.name)} />
               ))}
             </section>
           ) : null}
           {engine.mode === 'inspect' && engine.summary && inspected.length > 1 && !running
             ? <Alert tone="info" title="Total">{engine.summary(inspected.map((it) => it.file))}</Alert>
             : null}
-          {perFile && outputs.length > 0 && !running ? (
-            <Alert
-              tone={failed ? 'warning' : 'success'}
-              title={`${outputs.length} ${outputs.length === 1 ? unit : `${unit}s`} ready${failed ? `, ${failed} failed` : ''}`}
-            >
-              {engine.mode === 'expand'
-                ? `${formatBytes(doneAfter)} in total, made on this device.`
-                : <>{formatBytes(doneBefore)} → {formatBytes(doneAfter)}{doneAfter < doneBefore ? ` (${formatChange(doneBefore, doneAfter)})` : ''}</>}
+          {perFile && outputs.length > 0 && !running && engine.mode === 'expand' ? (
+            <Alert tone={failed ? 'warning' : 'success'} title={`${outputs.length} ${outputs.length === 1 ? unit : `${unit}s`} ready${failed ? `, ${failed} failed` : ''}`}>
+              {formatBytes(doneAfter)} in total, made on this device.
             </Alert>
           ) : null}
           {!running && engine.mode !== 'inspect' && (combined?.outputs.length || outputs.length) ? (
@@ -263,30 +290,33 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
             <section className="result-list" aria-label="Results">
               <h2 className="overline">Results</h2>
               {outputs.slice(0, RESULTS_SHOWN).map((o, i) => (
-                <FileItem key={`${o.name}-${i}`} name={o.name} size={formatBytes(o.blob.size)} format={formatLabel(o.name)} status="done" onDownload={() => downloadBlob(o.blob, o.name)} />
+                <FileItem key={`${o.name}-${i}`} name={o.name} size={formatBytes(o.blob.size)} file={o.blob} format={formatLabel(o.name)} status="done" onDownload={() => downloadBlob(o.blob, o.name)} />
               ))}
               {outputs.length > RESULTS_SHOWN && <p className="muted">And {outputs.length - RESULTS_SHOWN} more in the ZIP.</p>}
             </section>
           )}
         </div>
-        {items.length > 0 && (
-          <div className="runner__bar">
-            <span>{items.length} {items.length === 1 ? 'file' : 'files'} · {formatBytes(totalBefore)}</span>
-            {!running && <Button variant="ghost" size="sm" onClick={() => { setItems([]); setCombined(null); setNotice(null); }}>Clear all</Button>}
+        {hasFiles && !side ? (
+          <div className="runner__actionbar runner__panel runner__panel--bar" aria-label={`${name} settings`}>
+            {fields}
+            {summary}
+            <div className="runner__primary">{primary}</div>
           </div>
-        )}
+        ) : null}
+        {hasFiles && !side && note ? note : null}
       </div>
 
-      <aside className="runner__panel" aria-label={`${name} settings`}>
-        {visible.length > 0 && <h2 className="h-section">Settings</h2>}
-        {visible.map((spec) => (
-          <Field key={spec.id} spec={spec} value={options[spec.id]} onChange={(v) => { setOptions((o) => ({ ...o, [spec.id]: v })); settingsChanged(); }} />
-        ))}
-        {engine.note ? <p className="runner__hint"><Icon name="info" size={16} />{engine.note}</p> : null}
-        <div className="runner__primary">{primary}</div>
-      </aside>
+      {side ? (
+        <aside className="runner__panel runner__panel--side" aria-label={`${name} settings`}>
+          {fields.length ? <h2 className="h-section">Settings</h2> : null}
+          {fields}
+          {note}
+          {hasFiles ? <div className="runner__sum">{summary}</div> : null}
+          {hasFiles ? <div className="runner__primary">{primary}</div> : null}
+        </aside>
+      ) : null}
 
-      {items.length > 0 && <div className="runner__actionbar">{primary}</div>}
+      {side && hasFiles ? <div className="runner__actionbar runner__actionbar--mobile">{summary}<div className="runner__primary">{primary}</div></div> : null}
     </div>
   );
 }

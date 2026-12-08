@@ -2,6 +2,7 @@
 @import './components.css';
 
 /* ---------- Base ---------- */
+html, body { overflow-x: clip; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--header-height) + var(--space-4)); }
 body { min-height: 100vh; display: flex; flex-direction: column; }
 main { flex: 1; }
@@ -139,22 +140,49 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .creator-card b { font: 600 18px/24px var(--font-display); }
 .creator-card .links { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
-/* ---------- Tool runner ---------- */
+/* ---------- Tool runner ----------
+   Before files: one wide drop area, with a tool's single setting in a quiet row under it.
+   With files: a slim "Add more files" line, the files as rows, and the action beside the files:
+   a bar for tools with one setting or none, a side panel for tools with more. */
 .runner { display: grid; gap: var(--space-6); align-items: start; }
-@media (min-width: 1024px) { .runner { grid-template-columns: minmax(0, 1fr) 340px; } }
+@media (min-width: 1024px) { .runner--side { grid-template-columns: minmax(0, 1fr) 340px; } }
 .runner__files { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.file-list { display: flex; flex-direction: column; gap: var(--space-3); }
+.file-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); overflow: hidden; }
+.file-list > .file-entry + .file-entry { border-top: 1px solid var(--line); }
+.file-list .lc-file { border: 0; border-radius: 0; background: transparent; }
+.file-list .file-entry > :not(.lc-file) { margin: 0 var(--space-4) var(--space-3); }
 .runner__results { display: flex; flex-direction: column; gap: var(--space-3); }
 .runner__results:empty { display: none; }
-.runner__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font: 600 14px/20px var(--font-sans); color: var(--ink-muted); }
-.runner__panel { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-6); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
-@media (min-width: 1024px) { .runner__panel { position: sticky; top: calc(var(--header-height) + var(--space-6)); } }
-.runner__note { display: flex; align-items: center; gap: var(--space-2); font: 500 12px/16px var(--font-sans); color: var(--brand-ink); }
-.runner__actionbar { display: none; }
+.runner__hint { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; font: 500 13px/18px var(--font-sans); color: var(--ink-muted); }
+.runner__hint .lc-icon { flex: none; margin-top: 1px; }
+/* Settings shown inline: label, control, value on one line */
+.runner__panel--row, .runner__panel--bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-8); }
+.runner__panel--row { padding: var(--space-3) var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
+.runner__panel--row .field, .runner__panel--bar .field { flex-direction: row; align-items: center; gap: var(--space-3); min-width: 0; }
+.runner__panel--row .field__row, .runner__panel--bar .field__row { display: contents; }
+.runner__panel--row .field__label, .runner__panel--bar .field__label { white-space: nowrap; }
+.runner__panel--row .field__value, .runner__panel--bar .field__value { order: 2; min-width: 4ch; }
+.runner__panel--row .range, .runner__panel--bar .range { order: 1; width: 220px; }
+.runner__panel--row .textfield, .runner__panel--bar .textfield, .runner__panel--row .select, .runner__panel--bar .select { width: auto; min-width: 200px; }
+.runner__panel--row .runner__hint { margin-left: auto; }
+/* The bar: setting, summary and the one main button, kept in view while the list scrolls */
+.runner__panel--bar { position: sticky; bottom: var(--space-4); z-index: 5; margin-top: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); box-shadow: var(--shadow-md); }
+.runner__summary { display: flex; flex-direction: column; margin: 0; font: 500 14px/20px var(--font-sans); color: var(--ink-muted); }
+.runner__summary b { color: var(--ink); font-weight: 600; }
+.runner__panel--bar .runner__summary { margin-left: auto; text-align: right; }
+.runner__panel--bar .runner__primary { flex: none; width: 260px; }
+/* The side panel, for tools with several settings */
+.runner__panel--side { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-6); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
+@media (min-width: 1024px) { .runner__panel--side { position: sticky; top: calc(var(--header-height) + var(--space-6)); } }
+.runner__sum { padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.runner__actionbar--mobile { display: none; }
 @media (max-width: 1023px) {
-  .runner--has-files .runner__primary { display: none; }
-  .runner__actionbar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom)); background: var(--surface-200); border-top: 1px solid var(--line); box-shadow: var(--shadow-md); }
-  body:has(.runner__actionbar) { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .runner__panel--side .runner__sum, .runner__panel--side .runner__primary { display: none; }
+  .runner__actionbar--mobile, .runner__panel--bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); margin: 0; padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); border-radius: var(--radius-md) var(--radius-md) 0 0; background: var(--surface-200); box-shadow: var(--shadow-md); }
+  .runner__panel--bar .runner__summary, .runner__actionbar--mobile .runner__summary { margin: 0; text-align: left; }
+  .runner__panel--bar .runner__primary, .runner__actionbar--mobile .runner__primary { flex: 1 0 100%; width: auto; }
+  .runner__panel--bar .range { width: 150px; }
+  body:has(.runner__panel--bar), body:has(.runner__actionbar--mobile) { padding-bottom: calc(176px + env(safe-area-inset-bottom)); }
 }
 .field { display: flex; flex-direction: column; gap: var(--space-2); }
 .field__row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-3); }
@@ -226,8 +254,6 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .colorfield input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
 .colorfield input[type="color"]::-webkit-color-swatch { border: none; border-radius: 8px; }
 .colorfield input[type="color"]::-moz-color-swatch { border: none; border-radius: 8px; }
-.runner__hint { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; font: 500 13px/18px var(--font-sans); color: var(--ink-muted); }
-.runner__hint .lc-icon { flex: none; margin-top: 1px; }
 .preview-toggle > summary { cursor: pointer; width: fit-content; padding: var(--space-1) var(--space-2); border-radius: var(--radius-md); font: 600 13px/18px var(--font-sans); color: var(--brand-ink); }
 .preview-toggle > summary:hover { background: var(--surface-300); }
 .preview-toggle[open] > summary { margin-bottom: var(--space-2); }
@@ -466,6 +492,7 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .finder__any[open] > summary { margin-bottom: var(--space-3); }
 .continue { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .continue .recent__link { cursor: pointer; }
+@media (max-width: 639px) { .continue { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: calc(var(--space-4) * -1); padding-right: var(--space-4); } .continue .recent__link, .continue__label { flex: none; } }
 .continue .recent__link[disabled] { opacity: .6; cursor: progress; }
 .rejected__tools { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); margin-left: var(--space-2); vertical-align: middle; }
 
