@@ -82,9 +82,10 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
 
 /* ---------- Home ---------- */
-.hero { display: grid; gap: var(--space-8); padding: var(--space-6) 0 var(--space-10); }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); padding: var(--space-6) 0 var(--space-10); }
 .hero .lead { margin: var(--space-4) 0 var(--space-6); }
-@media (min-width: 1024px) { .hero { grid-template-columns: 1.1fr 1fr; align-items: center; padding: var(--space-12) 0; } }
+/* minmax(0, …): the Recent row scrolls inside its column instead of widening it */
+@media (min-width: 1024px) { .hero { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; padding: var(--space-12) 0; } }
 .cat-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); }
 .cat-card { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); color: var(--ink); text-decoration: none; transition: border-color 120ms, background-color 120ms; }
 .cat-card:hover { border-color: var(--line-strong); background: var(--surface-300); }
@@ -406,6 +407,12 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .recent { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-2); margin-top: var(--space-4); overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
 .recent::-webkit-scrollbar { display: none; }
 .recent > * { flex: none; }
+/* When the row is longer than its space, its right edge fades out, so the cut-off chip reads as "scroll for more". */
+@property --recent-edge { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes recent-edge { from { --recent-edge: 48px; } to { --recent-edge: 0px; } }
+@supports (animation-timeline: scroll()) {
+  .recent { animation: recent-edge linear both; animation-timeline: scroll(self inline); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--recent-edge)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--recent-edge)), transparent); }
+}
 /* Returning visitors: the row's space is held from the first paint, so nothing below it moves */
 :root[data-history] .hero form + astro-island { display: block; min-height: 48px; padding-top: var(--space-4); }
 :root[data-history] .hero form + astro-island .recent { margin-top: 0; }
