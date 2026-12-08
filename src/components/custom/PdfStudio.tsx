@@ -10,7 +10,7 @@ import { recordUse } from '@/lib/history';
 import { countRun } from '@/lib/stats';
 import { useHandoff } from '@/lib/handoff';
 import { baseName, formatBytes } from '@/lib/format';
-import { SingleFile, Studio } from './shared';
+import { Workbench } from './shared';
 import { SignaturePad } from './SignaturePad';
 import { ContinueWith } from '@/components/tool/ContinueWith';
 
@@ -25,6 +25,7 @@ const TOOLS: Record<Mode, [Tool, string, IconName][]> = {
   'pdf-redactor': [['select', 'Select', 'arrow-up'], ['redact', 'Redact area', 'square']],
 };
 const DRAG_KINDS = new Set<Tool>(['whiteout', 'highlight', 'box', 'ellipse', 'redact']);
+const KIND_LABEL: Record<Kind, string> = { text: 'Text', box: 'Rectangle', whiteout: 'Whiteout', highlight: 'Highlight', ellipse: 'Ellipse', image: 'Image', redact: 'Redaction' };
 let seq = 0;
 const nid = () => `o${++seq}`;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -44,9 +45,9 @@ async function imageToPng(file: File): Promise<{ png: Uint8Array; src: string; a
 }
 
 /** One rendered page with the objects placed on it. */
-function PageView({ doc, pageNo, objects, selected, tool, onCreate, onSelect, onChange }: {
-  doc: PdfDoc; pageNo: number; objects: Obj[]; selected: string | null; tool: Tool;
-  onCreate: (o: Omit<Obj, 'id'>, pageAspect: number) => void; onSelect: (id: string | null) => void; onChange: (id: string, patch: Partial<Obj>) => void;
+function PageView({ doc, pageNo, objects, selected, tool, zoom, onCreate, onSelect, onChange, onBegin }: {
+  doc: PdfDoc; pageNo: number; objects: Obj[]; selected: string | null; tool: Tool; zoom: number;
+  onCreate: (o: Omit<Obj, 'id'>, pageAspect: number) => void; onSelect: (id: string | null) => void; onChange: (id: string, patch: Partial<Obj>) => void; onBegin: () => void;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
@@ -62,7 +63,7 @@ function PageView({ doc, pageNo, objects, selected, tool, onCreate, onSelect, on
       const base = page.getViewport({ scale: 1 });
       if (cancelled) return;
       setAspect(base.height / base.width);
-      const width = Math.min(holder.current?.clientWidth || 800, 1000);
+      const width = Math.min(holder.current?.clientWidth || 800, 2400);
       const scale = (width / base.width) * Math.min(2, window.devicePixelRatio || 1);
       const viewport = page.getViewport({ scale });
       const canvas = document.createElement('canvas');
@@ -78,7 +79,7 @@ function PageView({ doc, pageNo, objects, selected, tool, onCreate, onSelect, on
       holder.current.prepend(canvas);
     })();
     return () => { cancelled = true; task?.cancel(); };
-  }, [doc, pageNo]);
+  }, [doc, pageNo, zoom]);
 
   const point = (e: RPointerEvent) => {
     const r = overlay.current!.getBoundingClientRect();
@@ -96,6 +97,7 @@ function PageView({ doc, pageNo, objects, selected, tool, onCreate, onSelect, on
   const startObj = (e: RPointerEvent, o: Obj, kind: 'move' | 'resize') => {
     e.stopPropagation();
     e.preventDefault();
+    onBegin();
     onSelect(o.id);
     overlay.current!.setPointerCapture(e.pointerId);
     const p = point(e);
@@ -128,7 +130,7 @@ function PageView({ doc, pageNo, objects, selected, tool, onCreate, onSelect, on
 
   const pct = (v: number) => `${v * 100}%`;
   return (
-    <div className="pdfpage" ref={holder} style={{ aspectRatio: `1 / ${aspect}` }}>
+    <div className="pdfpage" ref={holder} style={{ aspectRatio: `1 / ${aspect}`, width: `${zoom * 100}%`, maxWidth: zoom === 1 ? undefined : 'none' }}>
       <div ref={overlay} className={['pdfpage__overlay', tool !== 'select' ? 'pdfpage__overlay--create' : ''].join(' ')} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         {objects.map((o) => (
           <div key={o.id} className={['pobj', `pobj--${o.kind}`, selected === o.id ? 'pobj--selected' : ''].join(' ')}
@@ -144,6 +146,49 @@ function PageView({ doc, pageNo, objects, selected, tool, onCreate, onSelect, on
     </div>
   );
 }
+
+/** A page in the rail: drawn small when it scrolls into view. */
+function Thumb({ doc, n, current, edited, onPick }: { doc: PdfDoc; n: number; current: boolean; edited: boolean; onPick: (n: number) => void }) {
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let done = false;
+    let task: { cancel(): void; promise: Promise<void> } | null = null;
+    const io = new IntersectionObserver(async ([entry]) => {
+      if (!entry.isIntersecting || done) return;
+      done = true;
+      io.disconnect();
+      const page = await doc.getPage(n + 1);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: 176 / base.width });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      task = page.render({ canvas, canvasContext: ctx, viewport });
+      try { await task.promise; } catch { return; }
+      el.style.aspectRatio = '';
+      el.replaceChildren(canvas);
+    }, { rootMargin: '200px' });
+    io.observe(el);
+    return () => { io.disconnect(); task?.cancel(); };
+  }, [doc, n]);
+  return (
+    <button type="button" className="thumb" aria-current={current ? 'page' : undefined} aria-label={`Page ${n + 1}${edited ? ', edited' : ''}`} onClick={() => onPick(n)}>
+      <span className="thumb__page" ref={box} style={{ aspectRatio: '1 / 1.414' }} />
+      <span>{n + 1}</span>
+      {edited ? <span className="thumb__edited">Edited</span> : null}
+    </button>
+  );
+}
+
+const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const DROP_HINT: Record<Mode, string> = {
+  'pdf-editor': 'Add text, whiteout, highlights, shapes and images, then download the new PDF.',
+  'pdf-signer': 'Draw or upload your signature, place it and add a date, then download the signed PDF.',
+  'pdf-redactor': 'Black out text or areas for good, then download the redacted PDF.',
+};
 
 export default function PdfStudio({ slug, name }: { slug: string; name: string }) {
   const mode = slug as Mode;
@@ -162,10 +207,37 @@ export default function PdfStudio({ slug, name }: { slug: string; name: string }
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Blob | null>(null);
+  const [zoom, setZoom] = useState(1);
   const imageInput = useRef<HTMLInputElement>(null);
 
+  // Undo and redo: snapshots of the changes, taken when an action starts.
+  const past = useRef<Obj[][]>([]);
+  const future = useRef<Obj[][]>([]);
+  const [, setHistoryTick] = useState(0);
+  const latest = useRef(objects);
+  latest.current = objects;
+  const checkpoint = useCallback(() => {
+    past.current.push(latest.current);
+    if (past.current.length > 100) past.current.shift();
+    future.current = [];
+    setHistoryTick((t) => t + 1);
+  }, []);
+  const undo = () => {
+    const prev = past.current.pop();
+    if (!prev) return;
+    future.current.push(latest.current);
+    setObjects(prev); setSelected(null); setHistoryTick((t) => t + 1);
+  };
+  const redo = () => {
+    const next = future.current.pop();
+    if (!next) return;
+    past.current.push(latest.current);
+    setObjects(next); setSelected(null); setHistoryTick((t) => t + 1);
+  };
+
   useEffect(() => {
-    setObjects([]); setSelected(null); setResult(null); setError(null); setPageNo(0); setPages(0);
+    setObjects([]); setSelected(null); setResult(null); setError(null); setPageNo(0); setPages(0); setZoom(1);
+    past.current = []; future.current = [];
     if (!file) { setDoc(null); return; }
     let alive = true;
     let opened: PdfDoc | null = null;
@@ -181,11 +253,14 @@ export default function PdfStudio({ slug, name }: { slug: string; name: string }
 
   const sel = objects.find((o) => o.id === selected) ?? null;
   const update = useCallback((id: string, patch: Partial<Obj>) => setObjects((list) => list.map((o) => (o.id === id ? { ...o, ...patch } : o))), []);
-  const remove = (id: string) => { setObjects((list) => list.filter((o) => o.id !== id)); setSelected(null); };
+  const remove = (id: string) => { checkpoint(); setObjects((list) => list.filter((o) => o.id !== id)); setSelected(null); };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selected && !(e.target as HTMLElement).closest('input, textarea, select')) { e.preventDefault(); remove(selected); }
+      const typing = (e.target as HTMLElement).closest('input, textarea, select');
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selected && !typing) { e.preventDefault(); remove(selected); }
+      if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+      if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -201,6 +276,7 @@ export default function PdfStudio({ slug, name }: { slug: string; name: string }
       const w = tool === 'signature' ? 0.28 : 0.4;
       obj = { ...obj, kind: 'image', w, h: w / (src.aspect * pageAspect), png: src.png, src: src.src, aspect: src.aspect };
     }
+    checkpoint();
     setObjects((list) => [...list, obj]);
     setSelected(id);
     if (obj.kind !== 'redact' && obj.kind !== 'whiteout' && obj.kind !== 'highlight' && obj.kind !== 'box' && obj.kind !== 'ellipse') setTool('select');
@@ -217,116 +293,153 @@ export default function PdfStudio({ slug, name }: { slug: string; name: string }
       const added: Obj[] = [];
       for (const [page, rects] of found) for (const r of rects) added.push({ id: nid(), page, kind: 'redact', x: r.x - 0.002, y: r.y, w: r.w + 0.004, h: r.h });
       if (!added.length) setError(`No matches for “${find.trim()}”. Scanned pages have no text to search: draw boxes instead.`);
+      else checkpoint();
       setObjects((list) => [...list, ...added]);
     } catch (e) { setError(messageFor(e).message); }
     setBusy(false);
   }
 
-  async function save() {
-    if (!file) return;
-    setBusy(true); setError(null);
+  /** Makes the new PDF from the changes on this device. */
+  async function build(): Promise<Blob | null> {
+    if (!file) return null;
     try {
+      let out: Blob;
       if (mode === 'pdf-redactor') {
         const boxes = new Map<number, { x: number; y: number; w: number; h: number }[]>();
         for (const o of objects) if (o.kind === 'redact') boxes.set(o.page, [...(boxes.get(o.page) ?? []), o]);
         const { rasterizePdf } = await import('@/engines/pdfjs');
-        setResult(await rasterizePdf(file, { scale: 2.5, gray: false, quality: 0.9, boxes, only: new Set(boxes.keys()) }, () => {}));
+        out = await rasterizePdf(file, { scale: 2.5, gray: false, quality: 0.9, boxes, only: new Set(boxes.keys()) }, () => {});
       } else {
         const { applyEdits } = await import('@/engines/pdfedit');
-        setResult(await applyEdits(file, objects.map((o) => ({ page: o.page, kind: o.kind as never, x: o.x, y: o.y, w: o.w, h: o.h, text: o.text, size: o.size, color: o.color, font: o.font, bold: o.bold, image: o.png ? { bytes: o.png, type: 'png' } : undefined }))));
+        out = await applyEdits(file, objects.map((o) => ({ page: o.page, kind: o.kind as never, x: o.x, y: o.y, w: o.w, h: o.h, text: o.text, size: o.size, color: o.color, font: o.font, bold: o.bold, image: o.png ? { bytes: o.png, type: 'png' } : undefined })));
       }
       recordUse(slug, 1);
-    } catch (e) { setError(messageFor(e).message); countRun(slug, 0, 1); }
-    setBusy(false);
+      setResult(out);
+      return out;
+    } catch (e) { setError(messageFor(e).message); countRun(slug, 0, 1); return null; }
   }
 
   const outName = file ? `${baseName(file.name)}-${mode === 'pdf-signer' ? 'signed' : mode === 'pdf-redactor' ? 'redacted' : 'edited'}.pdf` : 'edited.pdf';
   const count = objects.length;
-  const primary = result
-    ? <Button variant="primary" size="lg" block icon="download" onClick={() => downloadBlob(result, outName)}>Download</Button>
-    : <Button variant="primary" size="lg" block disabled={!doc || !count || busy} onClick={save} iconRight="arrow-right">{busy ? 'Working…' : mode === 'pdf-signer' ? 'Save signed PDF' : mode === 'pdf-redactor' ? `Redact ${count || ''} area${count === 1 ? '' : 's'}`.replace('  ', ' ') : 'Save PDF'}</Button>;
+  // One step: make the PDF with the changes, then save it.
+  async function download() {
+    if (!count) return;
+    setBusy(true); setError(null);
+    const blob = result ?? await build();
+    setBusy(false);
+    if (blob) downloadBlob(blob, outName);
+  }
 
-  const stage = (
-    <div className="studio__stack">
-      <SingleFile file={file} onFile={setFile} accept={ACCEPT.PDF.label} acceptTypes={ACCEPT.PDF.types} title="Drop a PDF here" />
-      {error ? <Alert tone="danger" title="Something needs attention">{error}</Alert> : null}
-      {doc ? (
+  const pickTool = (t: Tool) => { setTool(t); if (t === 'signature' && !signature) setPadOpen(true); if (t === 'image' && !pendingImage) imageInput.current?.click(); };
+  const hint = tool === 'select' ? 'Drag to move, drag the corner to resize, Delete to remove'
+    : DRAG_KINDS.has(tool) ? 'Drag on the page to draw the area'
+    : tool === 'signature' ? 'Click the page where your signature should go'
+    : tool === 'image' ? 'Click the page where the image should go'
+    : 'Click the page where the text should go';
+  const editedPages = new Set(objects.map((o) => o.page));
+  const zoomBy = (dir: 1 | -1) => setZoom((z) => ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(z) + dir))]);
+
+  const tools = doc ? (
+    <>
+      {TOOLS[mode].map(([t, label, icon]) => (
+        <button key={t} type="button" className="bench__tool" aria-pressed={tool === t} onClick={() => pickTool(t)}>
+          <Icon name={icon} size={18} />{label}
+        </button>
+      ))}
+      {mode === 'pdf-signer' && signature ? <button type="button" className="bench__tool" onClick={() => setPadOpen(true)}><Icon name="pen" size={18} />New signature</button> : null}
+      <button type="button" className="bench__tool bench__tool--phone" onClick={undo} disabled={!past.current.length}><Icon name="undo" size={18} />Undo</button>
+      <button type="button" className="bench__tool bench__tool--phone" onClick={redo} disabled={!future.current.length}><Icon name="redo" size={18} />Redo</button>
+    </>
+  ) : undefined;
+
+  const actions = doc ? (
+    <>
+      <IconButton icon="undo" label="Undo" onClick={undo} disabled={!past.current.length} />
+      <IconButton icon="redo" label="Redo" onClick={redo} disabled={!future.current.length} />
+      <span className="bench__sep" aria-hidden="true" />
+      <IconButton icon="zoom-out" label="Zoom out" onClick={() => zoomBy(-1)} disabled={zoom === ZOOMS[0]} />
+      <span className="bench__zoom">{Math.round(zoom * 100)}%</span>
+      <IconButton icon="zoom-in" label="Zoom in" onClick={() => zoomBy(1)} disabled={zoom === ZOOMS[ZOOMS.length - 1]} />
+    </>
+  ) : undefined;
+
+  const subbar = mode === 'pdf-redactor' && doc ? (
+    <>
+      <label className="bench__props-label" htmlFor="find">Find and redact</label>
+      <input id="find" className="textfield" value={find} placeholder="Name, number or word" onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') findAndRedact(); }} />
+      <Button variant="secondary" size="sm" onClick={findAndRedact} disabled={!doc || busy}>Find</Button>
+      {[['@emails', 'Emails'], ['@phones', 'Phones'], ['@numbers', 'Long numbers']].map(([k, l]) => <button key={k} type="button" className="lc-chip" onClick={() => setFind(k)}>{l}</button>)}
+      <span className="bench__note"><Icon name="info" size={16} />Redacted pages turn into pictures: the text is gone for good</span>
+    </>
+  ) : undefined;
+
+  // Settings for the selected item, floating over the page.
+  const props = sel ? (
+    <div onPointerDownCapture={checkpoint} onKeyDownCapture={(e) => { if (e.key.length === 1 || e.key === 'Backspace') { /* one undo step per edit session */ } }} style={{ display: 'contents' }}>
+      {sel.kind === 'text' ? (
         <>
-          <div className="pdftools" role="toolbar" aria-label="Tools">
-            {TOOLS[mode].map(([t, label, icon]) => (
-              <button key={t} type="button" className={['pdftools__btn', tool === t ? 'on' : ''].join(' ')} aria-pressed={tool === t}
-                onClick={() => { setTool(t); if (t === 'signature' && !signature) setPadOpen(true); if (t === 'image' && !pendingImage) imageInput.current?.click(); }}>
-                <Icon name={icon} size={18} />{label}
-              </button>
-            ))}
+          <input id="obj-text" className="textfield" aria-label="Text" value={sel.text ?? ''} onFocus={checkpoint} onChange={(e) => update(sel.id, { text: e.target.value })} />
+          <label className="bench__props-label" htmlFor="obj-size">Size</label>
+          <input id="obj-size" className="range" type="range" min={0.008} max={0.08} step={0.001} value={sel.size ?? 0.02} onChange={(e) => update(sel.id, { size: Number(e.target.value) })} />
+          <span className="bench__zoom">{Math.round((sel.size ?? 0.02) * 800)}</span>
+          <div className="seg" role="radiogroup" aria-label="Font">
+            {(['sans', 'serif', 'mono'] as const).map((f) => <button key={f} type="button" role="radio" aria-checked={(sel.font ?? 'sans') === f} className={(sel.font ?? 'sans') === f ? 'on' : undefined} onClick={() => update(sel.id, { font: f })}>{f === 'sans' ? 'Sans' : f === 'serif' ? 'Serif' : 'Mono'}</button>)}
           </div>
-          <p className="muted pdfhint">{tool === 'select' ? 'Drag things to move them; drag the corner to resize. Press Delete to remove.' : DRAG_KINDS.has(tool) ? 'Drag on the page to draw the area.' : 'Click the page where it should go.'}</p>
-          <PageView doc={doc} pageNo={pageNo} objects={objects.filter((o) => o.page === pageNo)} selected={selected} tool={tool} onCreate={create} onSelect={setSelected} onChange={update} />
-          <div className="pdfnav">
-            <IconButton icon="arrow-left" label="Previous page" onClick={() => setPageNo((p) => Math.max(0, p - 1))} disabled={pageNo === 0} />
-            <span>Page {pageNo + 1} of {pages}</span>
-            <IconButton icon="arrow-right" label="Next page" onClick={() => setPageNo((p) => Math.min(pages - 1, p + 1))} disabled={pageNo >= pages - 1} />
-          </div>
+          <button type="button" className="bench__tool bench__bold" aria-pressed={Boolean(sel.bold)} aria-label="Bold" onClick={() => update(sel.id, { bold: !sel.bold })}><b>B</b></button>
         </>
+      ) : <span className="bench__props-label">{KIND_LABEL[sel.kind]}</span>}
+      {sel.kind === 'text' || sel.kind === 'box' || sel.kind === 'ellipse' || sel.kind === 'highlight' ? (
+        <input id="obj-color" className="bench__swatch" type="color" aria-label="Colour" value={sel.color ?? '#000000'} onChange={(e) => update(sel.id, { color: e.target.value })} />
       ) : null}
-      {result ? <Alert tone="success" title={`${outName} is ready`}>{formatBytes(result.size)} · made on this device.</Alert> : null}
+      <span className="bench__sep" aria-hidden="true" />
+      <IconButton icon="trash" label="Remove" onClick={() => remove(sel.id)} />
+    </div>
+  ) : undefined;
+
+  const foot = doc ? (
+    <>
+      <span className="pager">
+        <IconButton icon="arrow-left" label="Previous page" size="sm" onClick={() => setPageNo((p) => Math.max(0, p - 1))} disabled={pageNo === 0} />
+        <span>Page {pageNo + 1} of {pages}</span>
+        <IconButton icon="arrow-right" label="Next page" size="sm" onClick={() => setPageNo((p) => Math.min(pages - 1, p + 1))} disabled={pageNo >= pages - 1} />
+      </span>
+      <span>{count ? `${count} change${count === 1 ? '' : 's'} on ${editedPages.size} page${editedPages.size === 1 ? '' : 's'}` : 'No changes yet'}</span>
+    </>
+  ) : undefined;
+
+  const below = (
+    <>
+      {error ? <Alert tone="danger" title="Something needs attention">{error}</Alert> : null}
+      {result ? <Alert tone="success" title={`${outName} is ready`}>{formatBytes(result.size)}, made on this device.</Alert> : null}
       {result ? <ContinueWith slug={slug} results={[{ blob: result, name: outName }]} /> : null}
       <input ref={imageInput} type="file" className="lc-sr" tabIndex={-1} aria-hidden="true" accept={ACCEPT.IMAGES.types}
         onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { try { setPendingImage(await imageToPng(f)); setTool('image'); } catch (err) { setError(messageFor(err).message); } } }} />
       {padOpen ? <SignaturePad onCancel={() => setPadOpen(false)} onDone={(s) => { setSignature(s); setPadOpen(false); setTool('signature'); }} /> : null}
-    </div>
-  );
-
-  const panel = (
-    <>
-      <h2 className="h-section">{mode === 'pdf-redactor' ? 'Redact' : sel ? 'Selected' : 'Edit'}</h2>
-      {mode === 'pdf-redactor' ? (
-        <>
-          <div className="field">
-            <label className="field__label" htmlFor="find">Find and redact text</label>
-            <div className="colorfield">
-              <input id="find" className="textfield" value={find} placeholder="Name, number or word" onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') findAndRedact(); }} />
-              <Button variant="secondary" onClick={findAndRedact} disabled={!doc || busy}>Find</Button>
-            </div>
-            <div className="chips-inline">
-              {[['@emails', 'Emails'], ['@phones', 'Phone numbers'], ['@numbers', 'Long numbers']].map(([k, l]) => <button key={k} type="button" className="lc-chip" onClick={() => setFind(k)}>{l}</button>)}
-            </div>
-          </div>
-          <p className="runner__hint"><Icon name="info" size={16} />Redacted pages are turned into pictures, so the hidden text is truly gone and cannot be copied back. Other pages stay as they are.</p>
-        </>
-      ) : null}
-      {sel && sel.kind === 'text' ? (
-        <>
-          <div className="field">
-            <label className="field__label" htmlFor="obj-text">Text</label>
-            <textarea id="obj-text" className="textfield textfield--area" rows={3} value={sel.text ?? ''} onChange={(e) => update(sel.id, { text: e.target.value })} autoFocus />
-          </div>
-          <div className="field">
-            <div className="field__row"><label className="field__label" htmlFor="obj-size">Size</label><span className="field__value">{Math.round((sel.size ?? 0.02) * 800)}</span></div>
-            <input id="obj-size" className="range" type="range" min={0.008} max={0.08} step={0.001} value={sel.size ?? 0.02} onChange={(e) => update(sel.id, { size: Number(e.target.value) })} />
-          </div>
-          <div className="field">
-            <span className="field__label">Font</span>
-            <div className="seg" role="radiogroup" aria-label="Font">
-              {(['sans', 'serif', 'mono'] as const).map((f) => <button key={f} type="button" role="radio" aria-checked={(sel.font ?? 'sans') === f} className={(sel.font ?? 'sans') === f ? 'on' : undefined} onClick={() => update(sel.id, { font: f })}>{f === 'sans' ? 'Sans' : f === 'serif' ? 'Serif' : 'Mono'}</button>)}
-            </div>
-          </div>
-          <div className="field field__row"><span className="field__label">Bold</span><button type="button" role="switch" aria-checked={Boolean(sel.bold)} aria-label="Bold" className="switch" onClick={() => update(sel.id, { bold: !sel.bold })} /></div>
-        </>
-      ) : null}
-      {sel && (sel.kind === 'text' || sel.kind === 'box' || sel.kind === 'ellipse' || sel.kind === 'highlight') ? (
-        <div className="field">
-          <label className="field__label" htmlFor="obj-color">Colour</label>
-          <div className="colorfield"><input id="obj-color" type="color" value={sel.color ?? '#000000'} onChange={(e) => update(sel.id, { color: e.target.value })} /><code>{sel.color}</code></div>
-        </div>
-      ) : null}
-      {sel ? <Button variant="secondary" icon="trash" onClick={() => remove(sel.id)}>Remove</Button> : null}
-      {mode === 'pdf-signer' && signature ? <Button variant="ghost" icon="pen" onClick={() => setPadOpen(true)}>New signature</Button> : null}
-      {!sel && mode !== 'pdf-redactor' ? <p className="muted">{doc ? 'Pick a tool, then click or drag on the page.' : 'Open a PDF to start.'}</p> : null}
-      {count ? <p className="muted">{count} change{count === 1 ? '' : 's'} on {new Set(objects.map((o) => o.page)).size} page{new Set(objects.map((o) => o.page)).size === 1 ? '' : 's'}.</p> : null}
-      <div className="runner__primary">{primary}</div>
     </>
   );
 
-  return <Studio label={name} stage={stage} panel={panel} bar={doc ? primary : undefined} />;
+  return (
+    <Workbench
+      label={name}
+      file={file}
+      onFile={setFile}
+      accept={ACCEPT.PDF.label}
+      acceptTypes={ACCEPT.PDF.types}
+      dropTitle="Drop a PDF here"
+      dropHint={DROP_HINT[mode]}
+      meta={pages ? `${pages} page${pages === 1 ? '' : 's'}, ${formatBytes(file?.size ?? 0)}` : undefined}
+      actions={actions}
+      download={doc ? { onClick: download, disabled: !count, busy } : undefined}
+      tools={tools}
+      hint={doc ? hint : undefined}
+      subbar={subbar}
+      rail={doc && pages > 1 ? Array.from({ length: pages }, (_, n) => <Thumb key={n} doc={doc} n={n} current={n === pageNo} edited={editedPages.has(n)} onPick={setPageNo} />) : undefined}
+      props={props}
+      foot={foot}
+      loading={Boolean(file && !doc && !error)}
+      below={below}
+    >
+      {doc ? <PageView doc={doc} pageNo={pageNo} zoom={zoom} objects={objects.filter((o) => o.page === pageNo)} selected={selected} tool={tool} onCreate={create} onSelect={setSelected} onChange={update} onBegin={checkpoint} /> : null}
+    </Workbench>
+  );
 }

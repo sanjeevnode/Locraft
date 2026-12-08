@@ -207,7 +207,6 @@ export default async function pdfSuite(t) {
     await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.2, { steps: 5 });
     await page.mouse.up();
     assert(await page.locator('.pobj--whiteout').count() === 1, 'whiteout drawn');
-    await page.getByRole('button', { name: 'Save PDF' }).first().click();
     const out = await downloadNamed(page, /report-edited\.pdf/);
     assert((await pdfText(out.bytes)).pages[0].includes('Signed off'), 'text added');
   });
@@ -229,7 +228,6 @@ export default async function pdfSuite(t) {
     const box = await overlay.boundingBox();
     await overlay.click({ position: { x: box.width * 0.5, y: box.height * 0.7 } });
     await page.locator('.pobj--image').waitFor();
-    await page.getByRole('button', { name: 'Save signed PDF' }).first().click();
     const out = await downloadNamed(page, /report-signed\.pdf/);
     const pdf = await PDFDocument.load(out.bytes);
     const xobjects = pdf.getPage(0).node.Resources().lookup(PDFName.of('XObject'));
@@ -248,7 +246,6 @@ export default async function pdfSuite(t) {
     await page.locator('#find').fill('@emails');
     await page.getByRole('button', { name: 'Find', exact: true }).click();
     await page.locator('.pobj--redact').first().waitFor();
-    await page.getByRole('button', { name: /Redact 1 area/ }).first().click();
     const out = await downloadNamed(page, /contact-redacted\.pdf/);
     const text = await pdfText(out.bytes);
     assert(!text.pages[0].includes('jane') && text.pages[1].includes('Second page stays text'), JSON.stringify(text.pages));
