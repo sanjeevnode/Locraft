@@ -54,6 +54,14 @@ export function textToPdf(kind: 'txt' | 'md' | 'html'): EachEngine {
 export const PDF_ENGINES: Record<string, () => Engine> = {
   'html-to-pdf': () => textToPdf('html'),
 
+  'pdf-to-word': () => ({
+    mode: 'each', accept: ACCEPT.PDF.types, acceptLabel: ACCEPT.PDF.label,
+    options: [tog('pageBreaks', 'Start each PDF page on a new page', true)],
+    note: 'Only the text comes across: pictures, tables and the exact layout do not. Scanned PDFs have no text, so run PDF OCR first.',
+    action: (n) => `Convert ${plural(n, 'PDF')}`,
+    run: async (file, o, progress) => ({ blob: await (await import('../pdfword')).pdfToDocx(file, { pageBreaks: Boolean(o.pageBreaks) }, progress), name: renamed(file, 'docx') }),
+  }),
+
   'pdf-page-number-generator': () => pdfTool('Number', [
     sel('spot', 'Position', 'bottom-center', SPOTS),
     sel('format', 'Format', '{n}', [['{n}', '1'], ['Page {n}', 'Page 1'], ['Page {n} of {total}', 'Page 1 of 9'], ['{n} / {total}', '1 / 9'], ['- {n} -', '- 1 -']]),
