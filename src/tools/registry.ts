@@ -285,6 +285,10 @@ const SECTIONS: Section[] = [
   ] },
 ];
 
+/** Tools named "X to Y" that change a format ("JPG to PNG"). Compress Image to KB keeps the format, so it is not one. */
+const NOT_CONVERSIONS = new Set(['compress-image-to-kb']);
+export const isConversion = (t: Tool) => / to /i.test(t.name) && t.formats.length > 1 && !NOT_CONVERSIONS.has(t.slug);
+
 export function slugify(name: string): string {
   return name.toLowerCase().replace(/&/g, 'and').replace(/[()]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
