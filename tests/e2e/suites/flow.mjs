@@ -79,4 +79,24 @@ export default async function flowSuite(t) {
     await page.goto(`${base}/`);
     assert((await page.title()) === 'Locraft', await page.title());
   });
+
+  await test('A long Recent row scrolls inside the hero and never pushes the page wider', async () => {
+    const wide = await t.browser.newPage({ viewport: { width: 1384, height: 800 } });
+    await wide.goto(`${base}/`);
+    await wide.evaluate(() => {
+      const now = Date.now();
+      const slugs = ['pdf-to-jpg', 'pdf-merger', 'image-to-pdf', 'image-background-remover', 'pdf-page-extractor', 'pdf-compressor'];
+      localStorage.setItem('locraft-history', JSON.stringify(slugs.map((slug, i) => ({ slug, at: now - i * 300000, files: 1 }))));
+    });
+    await wide.reload();
+    await wide.locator('.recent__link').nth(5).waitFor({ state: 'attached' });
+    const m = await wide.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      return { hero: box('.hero').right, cats: box('.hero > :last-child').right, recent: box('.recent').right, left: box('.hero > :first-child').right, page: document.documentElement.scrollWidth };
+    });
+    await wide.close();
+    assert(m.cats <= m.hero + 1, `category cards end at ${m.cats}, the page content at ${m.hero}`);
+    assert(m.recent <= m.left + 1, `the Recent row (${m.recent}) is wider than its column (${m.left})`);
+    assert(m.page <= 1384, `page is ${m.page}px wide`);
+  });
 }
