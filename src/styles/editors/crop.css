@@ -1,0 +1,60 @@
+/* Workbench styles for the crop editor only (Image Cropper, Passport Photo Maker, Profile Picture Maker).
+   This file loads before the rest of global.css, so rules that change a shared class carry one more class. */
+
+/* The picture: as wide as the workbench, as tall as the screen allows (small pictures are shown larger). */
+.crop-fit {
+  --crop-max-h: max(240px, calc(100dvh - var(--header-height) - 300px));
+  container-type: inline-size;
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; min-height: 100%;
+}
+.crop-fit .crop { box-shadow: var(--shadow-md); background: repeating-conic-gradient(var(--surface-300) 0 25%, var(--surface-200) 0 50%) 0 0 / 16px 16px; }
+.crop-fit .crop__image canvas { width: min(100cqw, calc(var(--crop-max-h) * var(--crop-ratio, 1))); max-width: none; max-height: none; height: auto; }
+
+/* Tool buttons: a small outline of the shape each one makes. */
+.crop-shape { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 20px; }
+.crop-shape__box { display: block; border: 1.75px solid currentColor; border-radius: 2px; }
+.crop-shape__box--free { border-style: dashed; }
+.crop-shape__box--circle { border-radius: 50%; }
+.crop-shape__box--rounded { border-radius: 5px; }
+.crop-shape__box--person { position: relative; overflow: hidden; border-radius: 3px; }
+.crop-shape__box--person::before, .crop-shape__box--person::after { content: ""; position: absolute; left: 50%; border-radius: 50%; background: currentColor; transform: translateX(-50%); }
+.crop-shape__box--person::before { top: 2px; width: 5px; height: 5px; }
+.crop-shape__box--person::after { bottom: -4px; width: 10px; height: 7px; }
+.crop-tool { white-space: nowrap; }
+
+/* The settings row under the tools */
+.crop-opt { display: inline-flex; flex: none; align-items: center; gap: var(--space-2); min-height: var(--control-sm); white-space: nowrap; }
+.crop-opt__label { font: 600 13px/18px var(--font-sans); color: var(--ink-muted); cursor: default; }
+.crop-opt__label--switch { cursor: pointer; user-select: none; }
+.crop-opt__unit { font: 500 12px/16px var(--font-mono); color: var(--ink-muted); }
+.crop-opt__num { min-width: 3ch; font-variant-numeric: tabular-nums; }
+.crop-opt .seg { padding: var(--space-1); }
+.crop-opt .seg button { height: 28px; padding: 0 var(--space-3); font-size: 13px; }
+.crop-opt .number input { width: 88px; height: var(--control-sm); padding: 0 var(--space-2); }
+.crop-opt .range { width: 120px; }
+.crop-opt .range:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
+.crop-sep { flex: none; width: 1px; height: 24px; background: var(--line); }
+.crop-color { flex: none; width: var(--control-sm); height: var(--control-sm); padding: 3px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-100); cursor: pointer; }
+.crop-color::-webkit-color-swatch-wrapper { padding: 0; }
+.crop-color::-webkit-color-swatch { border: none; border-radius: 6px; }
+.crop-color::-moz-color-swatch { border: none; border-radius: 6px; }
+.crop-color:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface-100), 0 0 0 4px var(--focus-ring); }
+
+/* The quiet line under the picture */
+.crop-foot { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-4); min-width: 0; }
+.crop-foot__size { margin-left: auto; font: 500 12px/18px var(--font-mono); white-space: nowrap; }
+
+/* Results under the workbench */
+.crop-below { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
+.crop-below .result-list { margin-top: 0; }
+.crop-result { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.crop-result .preview__name { flex: 0 1 auto; font: 600 14px/20px var(--font-sans); color: var(--ink); }
+.crop-result__size { flex: none; font: 500 12px/16px var(--font-mono); color: var(--ink-muted); }
+.crop-result .lc-icon-btn { flex: none; margin-left: auto; }
+
+@media (max-width: 639px) {
+  /* Phones: the settings wrap onto a second line; each setting stays whole. */
+  .crop-sep { display: none; }
+  .crop-opt .range { width: 96px; }
+}

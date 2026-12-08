@@ -59,28 +59,6 @@ const metaDescription = `${tool.description}. Free, private and fast: ${tool.nam
     )}
     </div>
 
-    {ready && runner === 'text' && (
-      <section class="howto" aria-label="How it works">
-        <div><b>1. Type or paste</b><p>Or open a file from your device. Nothing you type leaves this tab.</p></div>
-        <div><b>2. See the result live</b><p>It updates as you type. Change the settings any time.</p></div>
-        <div><b>3. Copy or download</b><p>Copy the result with one tap, or save it as a file.</p></div>
-      </section>
-    )}
-    {ready && runner === 'custom' && (
-      <section class="howto" aria-label="How it works">
-        <div><b>1. Open your file</b><p>Choose it from your device or drop it in. It stays in this tab.</p></div>
-        <div><b>2. Make your changes</b><p>Work directly on the preview. Nothing is sent anywhere.</p></div>
-        <div><b>3. Download</b><p>Save the finished file to your device.</p></div>
-      </section>
-    )}
-    {ready && runner === 'file' && (
-      <section class="howto" aria-label="How it works">
-        <div><b>1. Add your files</b><p>Drop them in or choose them from your device. Add as many as you like.</p></div>
-        <div><b>2. Pick settings</b><p>The defaults work well. Change them only if you need to.</p></div>
-        <div><b>3. Download</b><p>Save each file, or all of them as one ZIP. Nothing was uploaded.</p></div>
-      </section>
-    )}
-
     {next.length > 0 && (
       <section class="section" aria-labelledby="next" style="margin-top: var(--space-8)">
         <div class="section-head"><h2 class="h-section" id="next">Often used next</h2></div>
@@ -92,6 +70,28 @@ const metaDescription = `${tool.description}. Free, private and fast: ${tool.nam
       <section class="section" aria-labelledby="related" style="margin-top: var(--space-6)">
         <div class="section-head"><h2 class="h-section" id="related">More {lowerTitle(category.title)}</h2><a href={categoryUrl(category)}>See all</a></div>
         <ToolGrid client:visible slugs={related} />
+      </section>
+    )}
+
+    {ready && runner === 'text' && (
+      <section class="howto howto--end" aria-label="How it works">
+        <div><b>1. Type or paste</b><p>Or open a file from your device. Nothing you type leaves this tab.</p></div>
+        <div><b>2. See the result live</b><p>It updates as you type. Change the settings any time.</p></div>
+        <div><b>3. Copy or download</b><p>Copy the result with one tap, or save it as a file.</p></div>
+      </section>
+    )}
+    {ready && runner === 'custom' && (
+      <section class="howto howto--end" aria-label="How it works">
+        <div><b>1. Open your file</b><p>Choose it from your device or drop it in. It stays in this tab.</p></div>
+        <div><b>2. Make your changes</b><p>Work directly on the preview. Nothing is sent anywhere.</p></div>
+        <div><b>3. Download</b><p>Save the finished file to your device.</p></div>
+      </section>
+    )}
+    {ready && runner === 'file' && (
+      <section class="howto howto--end" aria-label="How it works">
+        <div><b>1. Add your files</b><p>Drop them in or choose them from your device. Add as many as you like.</p></div>
+        <div><b>2. Pick settings</b><p>The defaults work well. Change them only if you need to.</p></div>
+        <div><b>3. Download</b><p>Save each file, or all of them as one ZIP. Nothing was uploaded.</p></div>
       </section>
     )}
   </div>

@@ -170,7 +170,7 @@ export default async function imageSuite(t) {
     await page.locator('.crop__box').waitFor();
     await page.locator('.crop__box').focus();
     await page.keyboard.press('ArrowLeft');
-    await page.getByRole('button', { name: 'Crop image' }).first().click();
+    // One step: Download makes the crop and saves it.
     const out = await downloadNamed(page, /photo-cropped\.png/);
     const s = pngSize(out.bytes);
     assert(s.width === 320 && s.height === 240, `cropped ${s.width}×${s.height}`);
@@ -179,13 +179,21 @@ export default async function imageSuite(t) {
   await test('Profile Picture and Passport Photo makers produce the right sizes', async () => {
     await page.goto(`${base}/tools/profile-picture-maker`);
     await page.locator('[data-testid="file-input"]').setInputFiles([png]);
-    await page.getByRole('button', { name: 'Make profile picture' }).first().click();
+    await page.locator('.crop__box').waitFor();
     let out = await downloadNamed(page, /photo-profile\.png/);
     assert(pngSize(out.bytes).width === 512 && pngSize(out.bytes).height === 512, 'profile 512');
     await page.goto(`${base}/tools/passport-photo-maker`);
     await page.locator('[data-testid="file-input"]').setInputFiles([png]);
-    await page.getByRole('button', { name: 'Make passport photo' }).first().click();
-    await page.getByRole('button', { name: 'Download all', exact: true }).first().waitFor();
+    await page.locator('.crop__box').waitFor();
+    // Download makes the photo and the print sheet and saves both.
+    const saved = [];
+    const onSave = (d) => saved.push(d.suggestedFilename());
+    page.on('download', onSave);
+    out = await downloadNamed(page, /passport-photo-51x51mm\.jpg/);
+    for (let i = 0; i < 50 && saved.length < 2; i++) await page.waitForTimeout(100);
+    page.off('download', onSave);
+    assert(saved.length === 2 && /passport-sheet-6x4in/.test(saved[1]), `saved ${saved.join(', ')}`);
+    await page.locator('.result-list .preview__name').nth(1).waitFor();
     const names = await page.locator('.result-list .preview__name').allTextContents();
     assert(names.some((n) => n.includes('passport-photo-51x51mm.jpg')) && names.some((n) => n.includes('passport-sheet-6x4in')), names.join(' | '));
     out = await download(page, () => page.getByRole('button', { name: /Download passport-photo-51x51mm\.jpg/ }).click());

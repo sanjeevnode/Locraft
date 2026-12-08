@@ -1,0 +1,33 @@
+/* Workbench styles for the form editor only. */
+
+/* The form: one sheet per PDF page, in a readable column in the middle of the canvas. */
+.ffill { display: flex; flex-direction: column; gap: var(--space-6); width: 100%; max-width: 640px; margin: 0 auto; }
+.ffill__page { display: flex; flex-direction: column; gap: var(--space-2); }
+.ffill__page-title { padding: 0 var(--space-1); font: 500 13px/20px var(--font-sans); color: var(--ink-muted); }
+.ffill__sheet { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-8); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); box-shadow: var(--shadow-sm); }
+.ffill__item { min-width: 0; }
+.ffill__field { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.ffill__field legend { float: left; width: 100%; margin-bottom: var(--space-2); padding: 0; }
+.ffill__field .radios { clear: both; }
+.ffill__check { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--control-sm); font: 600 14px/20px var(--font-sans); color: var(--ink); cursor: pointer; }
+.ffill__check .checkbox { flex: none; margin: 0; }
+.ffill .radio { min-height: var(--control-sm); cursor: pointer; }
+.ffill .radio input { margin: 0; }
+.ffill .checkbox:focus-visible, .ffill .radio input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.ffill .textfield[readonly], .ffill .select:disabled { color: var(--ink-muted); background: var(--surface-300); }
+.ffill-note { max-width: 640px; margin: 0 auto; }
+
+/* The "flatten" switch in the bar under the top bar */
+.ffill-flat { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--control-sm); cursor: pointer; }
+.ffill-flat__label { font: 600 14px/20px var(--font-sans); color: var(--ink); white-space: nowrap; }
+
+/* Under the workbench: the saved file and where to take it next */
+.ffill-below { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); scroll-margin-bottom: var(--space-6); }
+.ffill-below__name { max-width: 100%; color: var(--ink); }
+.ffill-below .lc-alert__text { display: flex; flex-direction: column; min-width: 0; }
+.ffill-below .lc-alert > div { min-width: 0; }
+
+@media (max-width: 639px) {
+  .ffill { gap: var(--space-4); }
+  .ffill__sheet { gap: var(--space-4); padding: var(--space-4); }
+}
