@@ -1,6 +1,6 @@
 // Which tools to suggest next: hand-picked pairs where we know the usual next step, then tools
 // that open what this tool produces. Pure data, so it runs at build time and in the browser.
-import { POPULAR, TOOLS, toolBySlug, type Tool } from './registry';
+import { POPULAR, TOOLS, isConversion, toolBySlug, type Tool } from './registry';
 
 /** Next steps people commonly take, written by hand. */
 const PAIRS: Record<string, string[]> = {
@@ -16,14 +16,17 @@ const PAIRS: Record<string, string[]> = {
   'pdf-signer': ['pdf-password-protector', 'pdf-flattening-tool', 'pdf-compressor'],
   'pdf-form-filler': ['pdf-flattening-tool', 'pdf-signer', 'pdf-password-protector'],
   'pdf-editor': ['pdf-flattening-tool', 'pdf-compressor', 'pdf-signer'],
-  'pdf-ocr': ['pdf-to-text', 'pdf-compressor', 'document-word-counter'],
+  'pdf-ocr': ['pdf-to-text', 'pdf-to-word', 'pdf-compressor'],
+  'pdf-to-word': ['document-word-counter', 'docx-to-markdown', 'docx-to-html'],
   'image-background-remover': ['image-background-changer', 'image-cropper', 'image-compressor'],
   'image-cropper': ['image-resizer', 'image-compressor', 'image-to-pdf'],
   'image-resizer': ['image-compressor', 'image-to-pdf', 'image-watermark-tool'],
   'image-compressor': ['image-to-pdf', 'image-metadata-remover', 'image-to-base64'],
   'image-upscaler': ['image-sharpener', 'image-compressor', 'image-enhancer'],
   'image-to-text-ocr': ['text-cleaner', 'word-counter', 'txt-to-docx'],
-  'passport-photo-maker': ['image-compressor', 'image-to-pdf', 'image-resizer'],
+  'passport-photo-maker': ['compress-image-to-kb', 'image-to-pdf', 'image-resizer'],
+  'compress-image-to-kb': ['image-to-pdf', 'image-metadata-remover', 'passport-photo-maker'],
+  'image-redactor': ['image-compressor', 'image-to-pdf', 'image-cropper'],
   'profile-picture-maker': ['image-compressor', 'image-border-tool', 'favicon-generator'],
   'docx-to-markdown': ['markdown-to-pdf', 'markdown-to-html', 'word-counter'],
   'markdown-to-html': ['html-formatter', 'html-to-pdf', 'html-to-docx'],
@@ -31,9 +34,11 @@ const PAIRS: Record<string, string[]> = {
   'csv-to-json': ['json-formatter', 'json-viewer', 'json-to-excel'],
   'json-formatter': ['json-viewer', 'json-to-csv', 'json-minifier'],
   'zip-extractor': ['file-hash-generator', 'zip-creator', 'file-format-detector'],
+  'zip-creator': ['zip-password-protector', 'file-hash-generator', 'zip-extractor'],
+  'zip-password-protector': ['password-generator', 'file-hash-generator', 'zip-extractor'],
+  'password-generator': ['zip-password-protector', 'pdf-password-protector', 'hash-generator'],
 };
 
-const isConversion = (t: Tool) => / to /i.test(t.name) && t.formats.length > 1;
 /** What a tool opens and what it gives back, from its format list. */
 export function io(t: Tool): { input: string[]; output: string[] } {
   if (isConversion(t)) return { input: t.formats.slice(0, -1), output: t.formats.slice(-1) };

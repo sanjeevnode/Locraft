@@ -53,11 +53,11 @@ const FILE_TOOLS = [
   'jpg-to-png', 'png-to-jpg', 'jpg-to-webp', 'png-to-webp', 'webp-to-jpg', 'webp-to-png', 'avif-to-jpg', 'avif-to-png',
   'bmp-to-jpg', 'bmp-to-png', 'svg-to-png', 'svg-to-jpg', 'gif-to-png', 'ico-to-png',
   'heic-to-jpg', 'heic-to-png', 'tiff-to-jpg', 'tiff-to-png',
-  'image-resizer', 'image-compressor', 'image-rotator', 'image-flipper', 'image-grayscale-converter',
+  'image-resizer', 'image-compressor', 'compress-image-to-kb', 'image-rotator', 'image-flipper', 'image-grayscale-converter',
   'image-to-pdf', 'pdf-merger',
   'pdf-splitter', 'pdf-page-extractor', 'pdf-page-remover', 'pdf-page-rotator', 'pdf-page-reorderer',
-  'pdf-to-jpg', 'pdf-to-png', 'pdf-to-text',
-  'zip-creator', 'zip-extractor', 'tar-extractor', 'gzip-extractor', 'file-compressor', 'file-splitter', 'file-merger',
+  'pdf-to-jpg', 'pdf-to-png', 'pdf-to-text', 'pdf-to-word',
+  'zip-creator', 'zip-extractor', 'zip-password-protector', 'tar-extractor', 'gzip-extractor', 'file-compressor', 'file-splitter', 'file-merger',
   'file-renamer', 'batch-file-renamer', 'file-hash-generator', 'file-checksum-verifier', 'file-size-calculator',
   'mime-type-detector', 'file-format-detector',
   // Milestone 3: image editing and utilities
@@ -82,11 +82,11 @@ const TEXT_TOOLS = [
   'json-formatter', 'json-validator', 'json-minifier', 'xml-formatter', 'xml-validator', 'xml-to-json', 'yaml-to-json',
   'base64-encoder', 'base64-decoder', 'url-encoder', 'url-decoder', 'html-entity-encoder', 'html-entity-decoder',
   'markdown-to-html', 'html-to-markdown', 'regex-tester', 'lorem-ipsum-generator',
-  'uuid-generator', 'jwt-decoder', 'url-parser', 'hash-generator', 'timestamp-converter', 'color-converter',
+  'uuid-generator', 'password-generator', 'jwt-decoder', 'url-parser', 'hash-generator', 'timestamp-converter', 'color-converter',
   'qr-code-generator', 'base64-to-image', 'csv-to-json', 'json-to-csv', 'text-comparison-tool', 'json-viewer',
   'html-formatter', 'css-minifier', 'javascript-minifier', 'sql-formatter',
 ];
-const CUSTOM_TOOLS = ['image-cropper', 'passport-photo-maker', 'profile-picture-maker', 'image-color-picker', 'pdf-editor', 'pdf-signer', 'pdf-redactor', 'pdf-form-filler'];
+const CUSTOM_TOOLS = ['image-cropper', 'passport-photo-maker', 'profile-picture-maker', 'image-color-picker', 'pdf-editor', 'pdf-signer', 'pdf-redactor', 'pdf-form-filler', 'image-redactor'];
 export const RUNNER: Record<string, Runner> = Object.fromEntries([
   ...FILE_TOOLS.map((s) => [s, 'file']), ...TEXT_TOOLS.map((s) => [s, 'text']), ...CUSTOM_TOOLS.map((s) => [s, 'custom']),
 ]);
@@ -118,8 +118,10 @@ const SECTIONS: Section[] = [
   ] },
   { category: 'image', group: 'Editing', rows: [
     ['Image Cropper', 'Crop images to any size or aspect ratio.', 'JPG,PNG,WEBP', 'cr'],
+    ['Image Redactor', 'Blur, pixelate or black out parts of a picture.', 'JPG,PNG,WEBP', 'pr'],
     ['Image Resizer', 'Resize images to exact pixel sizes.', 'JPG,PNG,WEBP', 'cr'],
     ['Image Compressor', 'Make photos smaller without visible loss.', 'JPG,PNG,WEBP', 'cp'],
+    ['Compress Image to KB', 'Shrink a photo to the size a form asks for, such as 100 KB.', 'JPG,PNG,WEBP', 'cp'],
     ['Image Rotator', 'Rotate images by 90, 180 or 270 degrees.', 'JPG,PNG,WEBP', 'rt'],
     ['Image Flipper', 'Mirror images horizontally or vertically.', 'JPG,PNG,WEBP', 'rt'],
     ['Image Sharpener', 'Bring out detail in soft photos.', 'JPG,PNG,WEBP', 'ad'],
@@ -156,6 +158,7 @@ const SECTIONS: Section[] = [
   { category: 'pdf', group: 'Conversion', rows: [
     ['Image to PDF', 'Combine images into one PDF.', 'JPG,PNG,PDF', 'cv'],
     ['PDF to JPG', 'Save each PDF page as a JPG image.', 'PDF,JPG', 'cv'],
+    ['PDF to Word', 'Turn the text of a PDF into an editable Word document.', 'PDF,DOCX', 'cv'],
     ['PDF to PNG', 'Save each PDF page as a PNG image.', 'PDF,PNG', 'cv'],
     ['PDF to Text', 'Extract the text from a PDF.', 'PDF,TXT', 'cv'],
     ['HTML to PDF', 'Turn an HTML file into a PDF.', 'HTML,PDF', 'cv'],
@@ -223,6 +226,7 @@ const SECTIONS: Section[] = [
   { category: 'archive', group: 'Archive and file', rows: [
     ['ZIP Creator', 'Bundle files into a ZIP archive.', 'ZIP', 'mg'],
     ['ZIP Extractor', 'Open ZIP files and save what is inside.', 'ZIP', 'ex'],
+    ['ZIP Password Protector', 'Lock files in a ZIP with a password.', 'ZIP', 'pr'],
     ['RAR Extractor', 'Open RAR archives.', 'RAR', 'ex'],
     ['7Z Extractor', 'Open 7Z archives.', '7Z', 'ex'],
     ['TAR Extractor', 'Open TAR archives.', 'TAR', 'ex'],
@@ -266,6 +270,7 @@ const SECTIONS: Section[] = [
   ] },
   { category: 'dev', group: 'Developer', rows: [
     ['UUID Generator', 'Generate random UUIDs.', 'UUID', 'cat'],
+    ['Password Generator', 'Make strong random passwords on your device.', 'TXT', 'pr'],
     ['JSON Viewer', 'Explore JSON as a collapsible tree.', 'JSON', 'cat'],
     ['JSON Minifier', 'Strip whitespace from JSON.', 'JSON', 'cp'],
     ['JWT Decoder', 'Read the header and payload of a JWT.', 'JWT', 'cat'],
@@ -279,6 +284,10 @@ const SECTIONS: Section[] = [
     ['Hash Generator', 'Create SHA-256 and other hashes of text.', 'SHA', 'cat'],
   ] },
 ];
+
+/** Tools named "X to Y" that change a format ("JPG to PNG"). Compress Image to KB keeps the format, so it is not one. */
+const NOT_CONVERSIONS = new Set(['compress-image-to-kb']);
+export const isConversion = (t: Tool) => / to /i.test(t.name) && t.formats.length > 1 && !NOT_CONVERSIONS.has(t.slug);
 
 export function slugify(name: string): string {
   return name.toLowerCase().replace(/&/g, 'and').replace(/[()]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

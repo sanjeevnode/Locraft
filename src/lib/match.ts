@@ -1,7 +1,7 @@
 // Which tools can open a file. Used by the home page file finder, by tool pages to warn about
 // files they cannot open, and to offer the next step for a result.
 import { ACCEPT } from '@/engines/kit';
-import { POPULAR, RUNNER, TOOLS, type Tool } from '@/tools/registry';
+import { POPULAR, RUNNER, TOOLS, isConversion, type Tool } from '@/tools/registry';
 
 export type Fit = 'exact' | 'family' | 'any' | 'no';
 
@@ -71,7 +71,7 @@ export async function toolsFor(file: { name: string; type: string }): Promise<{ 
 export function convertsTo(matches: Match[]): { format: string; tool: Tool }[] {
   const out: { format: string; tool: Tool }[] = [];
   for (const { tool } of matches) {
-    if (!/ to /i.test(tool.name) || tool.formats.length < 2) continue;
+    if (!isConversion(tool)) continue;
     const format = tool.formats[tool.formats.length - 1];
     if (!out.some((o) => o.format === format)) out.push({ format, tool });
   }
