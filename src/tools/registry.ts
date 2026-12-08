@@ -53,7 +53,7 @@ const FILE_TOOLS = [
   'jpg-to-png', 'png-to-jpg', 'jpg-to-webp', 'png-to-webp', 'webp-to-jpg', 'webp-to-png', 'avif-to-jpg', 'avif-to-png',
   'bmp-to-jpg', 'bmp-to-png', 'svg-to-png', 'svg-to-jpg', 'gif-to-png', 'ico-to-png',
   'heic-to-jpg', 'heic-to-png', 'tiff-to-jpg', 'tiff-to-png',
-  'image-resizer', 'image-compressor', 'image-rotator', 'image-flipper', 'image-grayscale-converter',
+  'image-resizer', 'image-compressor', 'compress-image-to-kb', 'image-rotator', 'image-flipper', 'image-grayscale-converter',
   'image-to-pdf', 'pdf-merger',
   'pdf-splitter', 'pdf-page-extractor', 'pdf-page-remover', 'pdf-page-rotator', 'pdf-page-reorderer',
   'pdf-to-jpg', 'pdf-to-png', 'pdf-to-text',
@@ -82,7 +82,7 @@ const TEXT_TOOLS = [
   'json-formatter', 'json-validator', 'json-minifier', 'xml-formatter', 'xml-validator', 'xml-to-json', 'yaml-to-json',
   'base64-encoder', 'base64-decoder', 'url-encoder', 'url-decoder', 'html-entity-encoder', 'html-entity-decoder',
   'markdown-to-html', 'html-to-markdown', 'regex-tester', 'lorem-ipsum-generator',
-  'uuid-generator', 'jwt-decoder', 'url-parser', 'hash-generator', 'timestamp-converter', 'color-converter',
+  'uuid-generator', 'password-generator', 'jwt-decoder', 'url-parser', 'hash-generator', 'timestamp-converter', 'color-converter',
   'qr-code-generator', 'base64-to-image', 'csv-to-json', 'json-to-csv', 'text-comparison-tool', 'json-viewer',
   'html-formatter', 'css-minifier', 'javascript-minifier', 'sql-formatter',
 ];

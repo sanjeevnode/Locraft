@@ -1,6 +1,7 @@
 // Text-style tools added in Milestone 3: QR codes, Base64 images, CSV ↔ JSON, comparison,
 // JSON viewer and code formatters. Each library loads only when its tool runs.
-import { col, rng, seg, sel, tog, type OptionSpec } from '../kit';
+import { col, num, rng, seg, sel, tog, type OptionSpec } from '../kit';
+import { charsets, makePassword, passwordBits, strengthLabel, type CharClass } from '../passwords';
 import type { TextEngine, TextResult } from '../text';
 import { formatBytes } from '@/lib/format';
 
@@ -70,6 +71,32 @@ function base64Bytes(input: string): Uint8Array | null {
 }
 
 export const MORE_TEXT_ENGINES: Record<string, () => TextEngine> = {
+  'password-generator': () => ({
+    input: 'none', action: 'Generate',
+    options: [
+      rng('length', 'Length', 8, 64, 20),
+      tog('upper', 'Capital letters (A to Z)', true),
+      tog('lower', 'Small letters (a to z)', true),
+      tog('digits', 'Numbers (0 to 9)', true),
+      tog('symbols', 'Symbols (! @ # and more)', true),
+      tog('clear', 'Leave out look-alikes (0 O o 1 l I)', false),
+      num('count', 'How many', 1, 50, 5),
+    ],
+    run: (_s, o) => {
+      const classes = (['upper', 'lower', 'digits', 'symbols'] as CharClass[]).filter((c) => o[c]);
+      if (!classes.length) return { message: bad('Choose at least one kind of character') };
+      const sets = charsets(classes, Boolean(o.clear));
+      const length = Math.round(Number(o.length));
+      const list = Array.from({ length: Math.max(1, Math.min(50, Number(o.count) || 1)) }, () => makePassword(length, sets));
+      const bits = Math.floor(passwordBits(length, sets.map((x) => x.length)));
+      const { label, tone } = strengthLabel(bits);
+      return {
+        output: list.join('\n'),
+        outputName: 'passwords.txt',
+        message: { tone, title: label, text: `${bits} bits of randomness in each password. Made on this device and not saved.` },
+      };
+    },
+  }),
   'qr-code-generator': () => ({
     input: 'text', placeholder: 'A link, text, phone number or Wi-Fi details…', sample: 'https://locraft.sanjeevnode.in',
     options: [

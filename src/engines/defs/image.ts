@@ -38,6 +38,27 @@ function inspectImages(verb: string, accept: { types: string; label: string }, r
 const POSITIONS: [string, string][] = [['middle-center', 'Centre'], ['tile', 'Repeat across the image'], ['bottom-right', 'Bottom right'], ['bottom-left', 'Bottom left'], ['bottom-center', 'Bottom centre'], ['top-right', 'Top right'], ['top-left', 'Top left'], ['top-center', 'Top centre']];
 
 export const IMAGE_ENGINES: Record<string, () => Engine> = {
+  'compress-image-to-kb': () => ({
+    mode: 'each', accept: ACCEPT.IMAGES.types, acceptLabel: ACCEPT.IMAGES.label,
+    options: [
+      seg('target', 'Size limit in KB', '100', [['20', '20'], ['50', '50'], ['100', '100'], ['200', '200'], ['500', '500'], ['custom', 'Other']]),
+      num('kb', 'Your limit', 5, 20000, 150, 'KB', (o) => o.target === 'custom'),
+      seg('format', 'Save as', 'image/jpeg', [['image/jpeg', 'JPG'], ['image/webp', 'WebP']]),
+    ],
+    note: 'Each file comes out just under the limit, at the best quality that fits. A photo gets fewer pixels only when lower quality is not enough.',
+    action: (n) => `Compress ${plural(n, 'image')}`,
+    run: async (file, o, progress) => {
+      const { compressToSize, KB } = await import('../tosize');
+      const kb = o.target === 'custom' ? Math.max(1, Number(o.kb) || 0) : Number(o.target);
+      const type = o.format as 'image/jpeg' | 'image/webp';
+      const name = `${baseName(file.name)}-${kb}kb.${type === 'image/webp' ? 'webp' : 'jpg'}`;
+      // Already small enough and in the right format: hand it back as it is, with no quality lost.
+      if (file.type === type && file.size <= kb * KB) return { blob: file, name };
+      progress(0.1);
+      const { blob } = await compressToSize(file, kb * KB, type, progress);
+      return { blob, name };
+    },
+  }),
   'image-sharpener': () => pixelEdit('Sharpen', [
     rng('amount', 'Strength', 10, 300, 80, '%', 5),
     seg('radius', 'Detail size', '1', [['0.6', 'Fine'], ['1', 'Normal'], ['2', 'Large']]),
