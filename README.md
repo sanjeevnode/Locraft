@@ -6,19 +6,19 @@ Built by [sanjeevnode](https://sanjeevnode.in) · [GitHub](https://github.com/sa
 
 ## Status
 
-**All 158 tools work**, each with its own page, and every one runs in the browser:
+**All 163 tools work**, each with its own page, and every one runs in the browser:
 
-- **Image (51):**
+- **Image (53):**
   - Conversions between JPG, PNG, WebP, AVIF, BMP, GIF, ICO, SVG, HEIC and TIFF.
-  - Editing: crop, resize, compress, rotate, flip, sharpen, blur, brightness, contrast, colour, auto-enhance, watermark, border, upscale, background remover and changer.
+  - Editing: crop, redact (box, blur or pixelate), resize, compress (to any quality, or to a size limit such as 100 KB), rotate, flip, sharpen, blur, brightness, contrast, colour, auto-enhance, watermark, border, upscale, background remover and changer.
   - Utilities: Base64 both ways, text recognition (OCR), metadata viewer and remover, dimensions, colour picker, comparison, collage, joiner, splitter, passport and profile photos, favicons, QR code reader and generator.
-- **PDF (33):**
-  - Conversions: Image, HTML to PDF; PDF to JPG, PNG and text.
+- **PDF (34):**
+  - Conversions: Image, HTML to PDF; PDF to JPG, PNG, text and Word (text only).
   - Editing: editor (text, whiteout, highlight, shapes, images), merge, split, extract, remove, reorder, rotate, crop, duplicate, page numbers, watermark, header and footer, metadata, bookmarks, comparison.
   - Security and optimisation: compress, password lock and unlock (AES-256), signer, form filler, OCR, redactor, repair, flatten, grayscale, image and attachment extraction, page size.
 - **Documents (22):** TXT, Markdown and HTML to PDF or DOCX; DOCX to TXT, HTML and Markdown; Excel, CSV and JSON conversions; sheet merger and extractor; CSV merger and splitter; word and page counters; metadata viewer and remover.
-- **Archive and file (16):** ZIP, RAR, 7Z, TAR and GZIP; compress, split, merge, rename, hash, checksum, size, MIME and format detection.
-- **Text and data (24)** and **Developer (12):** case, cleaning, sorting, counting and comparison; JSON, XML, YAML, CSV; Base64, URL and HTML entities; Markdown and HTML; regex; UUIDs, JWT, URLs, hashes, timestamps, colours; HTML, CSS, JavaScript and SQL formatters; a JSON tree viewer.
+- **Archive and file (17):** ZIP (with password-protected ZIPs, AES-256 or ZipCrypto, made and opened), RAR, 7Z, TAR and GZIP; compress, split, merge, rename, hash, checksum, size, MIME and format detection.
+- **Text and data (24)** and **Developer (13):** case, cleaning, sorting, counting and comparison; JSON, XML, YAML, CSV; Base64, URL and HTML entities; Markdown and HTML; regex; UUIDs, passwords, JWT, URLs, hashes, timestamps, colours; HTML, CSS, JavaScript and SQL formatters; a JSON tree viewer.
 
 Around the tools:
 - **Find tools for any file:** drop or pick a file on the home page. Locraft reads its first bytes to tell what it really is (and warns when the name says otherwise), then lists the formats it can become and the tools that open it. Picking one opens that tool with the file already added.
@@ -30,7 +30,7 @@ Around the tools:
 
 How tools work:
 - **File tools handle batches:** each result downloads on its own, or all together as one ZIP. Images and text results can be previewed first.
-- **Hands-on tools** (cropper, colour picker, PDF editor, signer, redactor, form filler) have their own editors.
+- **Hands-on tools** (cropper, image redactor, colour picker, PDF editor, signer, redactor, form filler) have their own editors.
 - **Honest notes:** tools that change how a file works (for example, the redactor turns redacted pages into images) say so next to the button.
 
 ## Stack
@@ -47,7 +47,7 @@ How tools work:
 | Images extra | [exifr](https://github.com/MikeKovarik/exifr) (MIT) for metadata, [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0) and [qrcode](https://github.com/soldair/node-qrcode) (MIT) for QR codes |
 | 404 figure | [Hairline](https://www.npmjs.com/package/@lucasmarkes/hairline) (MIT): an empty filing drawer that answers the pointer. The engine (`public/figures/hairline-kernel.js`, unchanged) and the figure (`public/figures/drawer.js`) are served from the site |
 | Code tools | [jsdiff](https://github.com/kpdecker/jsdiff) (BSD-3), [js-beautify](https://github.com/beautifier/js-beautify) (MIT), [CSSO](https://github.com/css/csso) (MIT), [Terser](https://terser.org) (BSD-2), [sql-formatter](https://github.com/sql-formatter-org/sql-formatter) (MIT) |
-| Archives and hashes | [fflate](https://github.com/101arrowz/fflate) (MIT), [hash-wasm](https://github.com/Daninet/hash-wasm) (MIT) |
+| Archives and hashes | [fflate](https://github.com/101arrowz/fflate) (MIT), [zip.js](https://github.com/gildas-lormeau/zip.js) (BSD-3) for password-protected ZIPs, [hash-wasm](https://github.com/Daninet/hash-wasm) (MIT) |
 | Other formats | [heic-to](https://github.com/hoppergee/heic-to) / libheif (LGPL-3.0) for HEIC, [UTIF](https://github.com/photopea/UTIF.js) (MIT) for TIFF, [js-yaml](https://github.com/nodeca/js-yaml), [marked](https://marked.js.org), [turndown](https://github.com/mixmark-io/turndown) (all MIT) |
 | Images | The browser's own decoders and a canvas, so no extra downloads |
 | Design | The Locraft design system: tokens in `design/tokens.json`, self-hosted fonts, 18 illustrated tiles |
@@ -71,7 +71,7 @@ scripts/copy-vendor.mjs     copies pdf.js, Tesseract and libarchive runtime file
 scripts/make-og.mjs         renders public/og.png (link preview image)
 public/fonts/               self-hosted OFL fonts
 public/illustrations/       18 illustrated tiles (SVG)
-src/tools/registry.ts       all 158 tools: name, category, formats, tile, and which runner shows them
+src/tools/registry.ts       all 163 tools: name, category, formats, tile, and which runner shows them
 src/engines/kit.ts          engine types, accepted file types, setting builders
 src/engines/index.ts        maps each file tool to its engine (groups in src/engines/defs/)
 src/engines/                processing code:
