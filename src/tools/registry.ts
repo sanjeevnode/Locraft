@@ -86,7 +86,7 @@ const TEXT_TOOLS = [
   'qr-code-generator', 'base64-to-image', 'csv-to-json', 'json-to-csv', 'text-comparison-tool', 'json-viewer',
   'html-formatter', 'css-minifier', 'javascript-minifier', 'sql-formatter',
 ];
-const CUSTOM_TOOLS = ['image-cropper', 'passport-photo-maker', 'profile-picture-maker', 'image-color-picker', 'pdf-editor', 'pdf-signer', 'pdf-redactor', 'pdf-form-filler'];
+const CUSTOM_TOOLS = ['image-cropper', 'passport-photo-maker', 'profile-picture-maker', 'image-color-picker', 'pdf-editor', 'pdf-signer', 'pdf-redactor', 'pdf-form-filler', 'image-redactor'];
 export const RUNNER: Record<string, Runner> = Object.fromEntries([
   ...FILE_TOOLS.map((s) => [s, 'file']), ...TEXT_TOOLS.map((s) => [s, 'text']), ...CUSTOM_TOOLS.map((s) => [s, 'custom']),
 ]);

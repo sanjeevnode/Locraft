@@ -3,6 +3,7 @@
 @import './editors/crop.css';
 @import './editors/color.css';
 @import './editors/form.css';
+@import './editors/redact.css';
 
 /* ---------- Base ---------- */
 html, body { overflow-x: clip; }

@@ -15,6 +15,7 @@ const TOOLS: Record<string, () => Promise<{ default: ComponentType<Props> }>> = 
   'pdf-signer': () => import('./PdfStudio'),
   'pdf-redactor': () => import('./PdfStudio'),
   'pdf-form-filler': () => import('./FormFiller'),
+  'image-redactor': () => import('./ImageRedactor'),
 };
 
 const cache = new Map<string, ComponentType<Props>>();

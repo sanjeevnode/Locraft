@@ -1,0 +1,65 @@
+/* Workbench styles for the Image Redactor only.
+   This file loads before the rest of global.css, so rules that change a shared class carry one more class. */
+
+/* Room for the settings bar stays above the picture, so the picture does not jump when an area is selected.
+   The picture always fits, so the corner handles may reach into the padding instead of adding scroll bars. */
+.bench:has(.redact-fit) .bench__canvas { overflow: visible; padding-top: 88px; }
+
+/* The picture: as wide as the workbench, as tall as the screen allows (small pictures are shown larger). */
+.redact-fit {
+  --redact-max-h: max(240px, calc(100vh - var(--header-height) - 340px));
+  container-type: inline-size;
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; min-height: 100%;
+}
+@supports (height: 100dvh) { .redact-fit { --redact-max-h: max(240px, calc(100dvh - var(--header-height) - 340px)); } }
+.redact {
+  position: relative; line-height: 0;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  background: repeating-conic-gradient(var(--surface-300) 0 25%, var(--surface-200) 0 50%) 0 0 / 16px 16px;
+  box-shadow: var(--shadow-md);
+}
+.redact--draw { cursor: crosshair; }
+.redact__view { display: block; width: min(100cqw, calc(var(--redact-max-h) * var(--redact-ratio, 1))); height: auto; }
+
+/* Marked areas: a light line with a dark edge, so it shows on any picture. The effect itself is drawn on the picture. */
+.redact__area { position: absolute; box-shadow: 0 0 0 1px var(--on-brand), 0 0 0 2px var(--scrim); cursor: move; touch-action: none; }
+.redact--draw .redact__area { pointer-events: none; }
+.redact__area--selected { box-shadow: 0 0 0 2px var(--on-brand), 0 0 0 3px var(--scrim); }
+.redact__area--draft { box-shadow: 0 0 0 1px var(--on-brand), 0 0 0 2px var(--scrim); outline: 1px dashed var(--scrim); outline-offset: -1px; }
+.redact__area:focus { outline: none; }
+.redact__area:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.redact__handle { position: absolute; width: 16px; height: 16px; margin: -8px; border: 2px solid var(--on-brand); border-radius: var(--radius-full); background: var(--brand); box-shadow: var(--shadow-sm); touch-action: none; }
+.redact__handle--nw { left: 0; top: 0; cursor: nwse-resize; }
+.redact__handle--se { left: 100%; top: 100%; cursor: nwse-resize; }
+.redact__handle--ne { left: 100%; top: 0; cursor: nesw-resize; }
+.redact__handle--sw { left: 0; top: 100%; cursor: nesw-resize; }
+/* Fingers: a larger handle, and a larger area that catches the touch around it. */
+@media (pointer: coarse) {
+  .redact__handle { width: 24px; height: 24px; margin: -12px; }
+  .redact__handle::before { content: ""; position: absolute; inset: -8px; border-radius: var(--radius-full); }
+}
+
+/* The settings bar for the selected area (the wrapper only groups the settings for undo). */
+.redact-props { display: contents; }
+.bench__props .redact-effect { flex: none; }
+.bench__props .redact-strength:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
+.bench__props .redact-color::-webkit-color-swatch-wrapper { padding: 0; }
+.bench__props .redact-color::-webkit-color-swatch { border: none; border-radius: var(--radius-sm); }
+.bench__props .redact-color::-moz-color-swatch { border: none; border-radius: var(--radius-sm); }
+
+/* The quiet line under the picture */
+.redact-foot { display: flex; flex: 1; align-items: baseline; justify-content: space-between; gap: var(--space-4); min-width: 0; }
+.redact-foot__count { flex: none; font: 500 12px/18px var(--font-mono); white-space: nowrap; }
+
+/* The result under the workbench */
+.redact-below { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
+
+@media (max-width: 639px) {
+  /* Phones: the settings sit above the tool bar, not over the picture. */
+  .bench:has(.redact-fit) .bench__canvas { padding-top: var(--space-4); }
+  /* The effect choice gets its own row; strength or colour and Remove share the next. */
+  .bench__props .redact-effect { flex: 1 1 100%; }
+  .redact-fit { --redact-max-h: max(240px, calc(100vh - var(--header-height) - 300px)); }
+  @supports (height: 100dvh) { .redact-fit { --redact-max-h: max(240px, calc(100dvh - var(--header-height) - 300px)); } }
+}
