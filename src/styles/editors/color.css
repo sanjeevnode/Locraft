@@ -1,1 +1,50 @@
 /* Workbench styles for the color editor only. */
+
+/* The bar under the top bar: how to pick (then the last colour picked) on the left, the image's main colours on the right.
+   The left part is as tall before the first pick as after it, so nothing moves when a colour comes in. */
+.color-bar { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-6); min-width: 0; }
+.color-bar__now { display: flex; align-items: center; min-width: 0; max-width: 100%; min-height: 40px; }
+.color-bar__hint { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; font: 500 14px/20px var(--font-sans); color: var(--ink-muted); }
+.color-bar__hint .lc-icon { flex: none; color: var(--brand-ink); }
+.color-bar__main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
+.color-bar__label { font: 600 13px/20px var(--font-sans); color: var(--ink-muted); white-space: nowrap; }
+.color-bar__chips.palette { display: flex; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.color-bar__chips li { display: flex; }
+.color-bar__chips .palette__chip { width: 28px; height: 28px; padding: 0; border-radius: var(--radius-sm); }
+.color-bar__css { flex: none; }
+
+/* The last colour picked: swatch, then HEX, RGB and HSL side by side, each copies on click */
+.pick--bar { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.pick--bar .pick__chip { flex: none; width: 40px; height: 40px; border-radius: var(--radius-sm); }
+.pick--bar .pick__values { flex-direction: row; min-width: 0; overflow: hidden; }
+.pick--bar .pick__value { flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; padding: var(--space-1) var(--space-2); }
+.pick--bar .pick__key { width: auto; font: 600 11px/16px var(--font-sans); }
+.pick--bar .pick__value code { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 450 13px/16px var(--font-mono); }
+
+/* The image: as large as the window allows, over a checkerboard so see-through parts show. */
+.bench__body:has(.color-stage) { min-height: 0; }
+.color-stage { --fit-h: max(240px, calc(100vh - var(--header-height) - 336px)); display: flex; justify-content: center; }
+@supports (height: 100dvh) { .color-stage { --fit-h: max(240px, calc(100dvh - var(--header-height) - 336px)); } }
+.color-stage .picker { display: block; width: min(100%, calc(var(--fit-h) * var(--ratio, 1))); border-radius: var(--radius-sm); background: repeating-conic-gradient(var(--surface-300) 0 25%, var(--surface-200) 0 50%) 0 0 / 16px 16px; box-shadow: var(--shadow-md); }
+.color-stage__image canvas { display: block; width: 100%; height: auto; }
+.picker--pixels .color-stage__image canvas { image-rendering: pixelated; }
+.color-stage__note { max-width: 560px; margin: 0 auto; }
+
+/* Every colour picked, under the workbench: one card each, each value copies on click. */
+.picks { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); }
+.picks__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(336px, 1fr)); gap: var(--space-3); }
+.picks .pick { grid-template-columns: 48px minmax(0, 1fr) auto; gap: var(--space-3); align-items: stretch; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
+.picks .pick__chip { width: 48px; height: auto; min-height: 48px; border-radius: var(--radius-sm); }
+.picks .pick__values { justify-content: center; gap: 0; }
+.picks .pick__value { align-items: center; min-width: 0; padding: var(--space-1) var(--space-2); font: 450 13px/16px var(--font-mono); }
+.picks .pick__value code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picks .pick__key { width: 44px; line-height: 16px; }
+.picks .pick .lc-icon-btn { align-self: start; }
+.pick__value:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); }
+
+@media (max-width: 639px) {
+  .color-bar { gap: var(--space-2) var(--space-4); }
+  .pick--bar .pick__value { padding: var(--space-1); }
+  .pick--bar .pick__value code { font-size: 12px; }
+  .picks__grid { grid-template-columns: minmax(0, 1fr); }
+}

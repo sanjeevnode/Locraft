@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { ACCEPT } from '@/engines/kit';
+import { formatBytes } from '@/lib/format';
 import { recordUse } from '@/lib/history';
 import { useHandoff } from '@/lib/handoff';
-import { CanvasView, ErrorNote, SingleFile, Studio, useImageCanvas } from './shared';
+import { CanvasView, ErrorNote, Workbench, useImageCanvas } from './shared';
 
 type RGB = [number, number, number];
 const hex = ([r, g, b]: RGB) => `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
@@ -44,11 +46,11 @@ export function palette(data: Uint8ClampedArray, k = 6): RGB[] {
   return centres.map((c, j) => ({ c, n: counts[j] })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => x.c);
 }
 
-function Swatch({ color, onRemove }: { color: RGB; onRemove?: () => void }) {
+function Swatch({ color, onRemove, className }: { color: RGB; onRemove?: () => void; className?: string }) {
   const [copied, setCopied] = useState<string | null>(null);
   const values = [['HEX', hex(color)], ['RGB', rgb(color)], ['HSL', hsl(color)]];
   return (
-    <div className="pick">
+    <div className={['pick', className].filter(Boolean).join(' ')}>
       <span className="pick__chip" style={{ background: hex(color) }} aria-hidden="true" />
       <div className="pick__values">
         {values.map(([k, v]) => (
@@ -96,47 +98,75 @@ export default function ColorPicker({ slug, name }: { slug: string; name: string
   };
 
   const cssVars = [...picked, ...dominant].map((c, i) => `  --color-${i + 1}: ${hex(c)};`).join('\n');
+  const copyCss = async () => { try { await navigator.clipboard.writeText(`:root {\n${cssVars}\n}`); setCopiedCss(true); setTimeout(() => setCopiedCss(false), 1500); } catch { /* blocked */ } };
 
-  const stage = (
-    <div className="studio__stack">
-      <SingleFile file={file} onFile={setFile} accept={ACCEPT.IMAGES.label} acceptTypes={ACCEPT.IMAGES.types} title="Drop an image to pick colours from" />
-      <ErrorNote text={error} />
-      {loading ? <p className="muted">Opening image…</p> : null}
-      {canvas ? (
-        <>
-          <div className="crop-stage">
-            <div className="picker" ref={wrapRef}
-              onPointerMove={(e) => setHover(sample(e))}
-              onPointerLeave={() => setHover(null)}
-              onClick={(e) => { const s = sample(e as unknown as PointerEvent); if (s) { if (!picked.length) recordUse(slug, 1); setPicked((p) => [s.c, ...p].slice(0, 12)); } }}>
-              <CanvasView canvas={canvas} className="crop__image" label="Image. Click to pick a colour." />
-              {hover ? <span className="picker__loupe" style={{ left: hover.x, top: hover.y, background: hex(hover.c) }} aria-hidden="true"><span>{hex(hover.c)}</span></span> : null}
-            </div>
-          </div>
-          <p className="muted">Click anywhere on the image to pick that colour.</p>
-        </>
+  // Width and height of the image, except for SVGs (drawn at twice their size, so the numbers would mislead).
+  const meta = file && canvas && !/svg/i.test(file.type) ? `${canvas.width} × ${canvas.height} px, ${formatBytes(file.size)}` : undefined;
+
+  // The bar under the top bar: how to pick (then the last colour picked, ready to copy), and the image's main colours.
+  // It keeps its height when the first colour comes in, so the image does not move under the pointer.
+  const subbar = canvas ? (
+    <div className="color-bar">
+      <div className="color-bar__now" aria-live="polite">
+        {picked.length
+          ? <Swatch color={picked[0]} className="pick--bar" />
+          : <p className="color-bar__hint"><Icon name="pipette" size={16} />Click anywhere on the image to pick its colour</p>}
+      </div>
+      {dominant.length ? (
+        <div className="color-bar__main">
+          <span className="color-bar__label" id="color-main">Main colours</span>
+          <ul className="palette color-bar__chips" aria-labelledby="color-main">
+            {dominant.map((c) => (
+              <li key={hex(c)}>
+                <button type="button" className="palette__chip" style={{ background: hex(c) }} title={hex(c)} aria-label={`Add ${hex(c)} to picked colours`} onClick={() => setPicked((p) => [c, ...p].slice(0, 12))} />
+              </li>
+            ))}
+          </ul>
+          <Button size="sm" variant="secondary" icon={copiedCss ? 'check' : 'copy'} className="color-bar__css" onClick={copyCss}>{copiedCss ? 'Copied' : 'Copy as CSS variables'}</Button>
+        </div>
       ) : null}
     </div>
-  );
+  ) : undefined;
 
-  const panel = (
-    <>
-      <h2 className="h-section">Picked colours</h2>
-      {picked.length ? picked.map((c, i) => <Swatch key={`${hex(c)}-${i}`} color={c} onRemove={() => setPicked((p) => p.filter((_, j) => j !== i))} />)
-        : <p className="muted">{canvas ? 'Click the image to add colours here.' : 'Open an image first.'}</p>}
-      {dominant.length ? (
-        <>
-          <h2 className="h-section">Main colours</h2>
-          <div className="palette" role="list">
-            {dominant.map((c) => (
-              <button key={hex(c)} type="button" role="listitem" className="palette__chip" style={{ background: hex(c) }} title={hex(c)} aria-label={`Add ${hex(c)} to picked colours`} onClick={() => setPicked((p) => [c, ...p].slice(0, 12))} />
-            ))}
+  const below = picked.length ? (
+    <section className="picks" aria-labelledby="color-picked">
+      <h2 className="overline" id="color-picked">Picked colours</h2>
+      <div className="picks__grid">
+        {picked.map((c, i) => <Swatch key={`${hex(c)}-${i}`} color={c} onRemove={() => setPicked((p) => p.filter((_, j) => j !== i))} />)}
+      </div>
+    </section>
+  ) : null;
+
+  return (
+    <Workbench
+      label={name}
+      file={file}
+      onFile={setFile}
+      accept={ACCEPT.IMAGES.label}
+      acceptTypes={ACCEPT.IMAGES.types}
+      dropTitle="Drop an image here"
+      dropHint="Pick any colour in your image and copy it as HEX, RGB or HSL, along with the image's main colours."
+      meta={meta}
+      loading={loading}
+      subbar={subbar}
+      below={below}
+    >
+      {error ? <div className="color-stage__note"><ErrorNote text={error} /></div> : null}
+      {canvas ? (
+        <div className="color-stage">
+          <div
+            className={['picker', Math.max(canvas.width, canvas.height) <= 256 ? 'picker--pixels' : ''].join(' ')}
+            ref={wrapRef}
+            style={{ '--ratio': canvas.width / canvas.height } as CSSProperties}
+            onPointerMove={(e) => setHover(sample(e))}
+            onPointerLeave={() => setHover(null)}
+            onClick={(e) => { const s = sample(e as unknown as PointerEvent); if (s) { if (!picked.length) recordUse(slug, 1); setPicked((p) => [s.c, ...p].slice(0, 12)); } }}
+          >
+            <CanvasView canvas={canvas} className="color-stage__image" label="Image. Click to pick a colour." />
+            {hover ? <span className="picker__loupe" style={{ left: hover.x, top: hover.y, background: hex(hover.c) }} aria-hidden="true"><span>{hex(hover.c)}</span></span> : null}
           </div>
-          <Button size="sm" variant="secondary" icon={copiedCss ? 'check' : 'copy'} onClick={async () => { try { await navigator.clipboard.writeText(`:root {\n${cssVars}\n}`); setCopiedCss(true); setTimeout(() => setCopiedCss(false), 1500); } catch { /* blocked */ } }}>{copiedCss ? 'Copied' : 'Copy as CSS variables'}</Button>
-        </>
+        </div>
       ) : null}
-    </>
+    </Workbench>
   );
-
-  return <Studio label={name} stage={stage} panel={panel} />;
 }

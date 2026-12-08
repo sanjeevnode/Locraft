@@ -263,7 +263,6 @@ export default async function pdfSuite(t) {
     await page.locator('#ff-full_name').fill('Ada Lovelace');
     await page.locator('#ff-agree').check();
     await page.locator('#ff-country').selectOption('Japan');
-    await page.getByRole('button', { name: 'Save filled PDF' }).first().click();
     const out = await downloadNamed(page, /form-filled\.pdf/);
     const f2 = (await PDFDocument.load(out.bytes)).getForm();
     assert(f2.getTextField('full_name').getText() === 'Ada Lovelace' && f2.getCheckBox('agree').isChecked() && f2.getDropdown('country').getSelected()[0] === 'Japan', 'values saved');
