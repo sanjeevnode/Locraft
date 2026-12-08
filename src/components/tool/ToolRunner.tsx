@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Dropzone } from '@/components/ui/Dropzone';
 import { FileItem } from '@/components/ui/FileItem';
 import { Icon } from '@/components/ui/Icon';
-import { defaultOptions, engineFor, type InspectResult, type Options, type Output } from '@/engines';
+import { defaultOptions, engineFor, withoutSecrets, type InspectResult, type Options, type Output } from '@/engines';
 import { messageFor } from '@/engines/errors';
 import { downloadBlob } from '@/lib/download';
 import { recordUse, repeatOptions } from '@/lib/history';
@@ -106,7 +106,7 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
         const result = await engine.run(items.map((it) => it.file), options, (f) => setItems((list) => list.map((it) => ({ ...it, progress: Math.round(f * 100) }))));
         setItems((list) => list.map((it) => ({ ...it, status: 'done', progress: 100 })));
         setCombined('blob' in result ? { outputs: [result] } : result);
-        recordUse(slug, items.length, options);
+        recordUse(slug, items.length, withoutSecrets(engine.options, options));
       } catch (err) {
         setItems((list) => list.map((it) => ({ ...it, status: 'queued', progress: 0 })));
         setNotice(messageFor(err).message);
@@ -131,7 +131,7 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
           failed++;
         }
       }
-      if (ok) recordUse(slug, ok, options);
+      if (ok) recordUse(slug, ok, withoutSecrets(engine.options, options));
       countRun(slug, 0, failed);
     }
     setRunning(false);

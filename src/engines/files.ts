@@ -24,8 +24,38 @@ export async function createZip(files: File[], level: number, onProgress: (f: nu
   return blob(zipSync(entries), 'application/zip');
 }
 
-export async function extractZip(file: File): Promise<Output[]> {
+/** Whether any entry of the ZIP is locked with a password (bit 0 of its flags in the central directory). */
+export function isLockedZip(d: Uint8Array): boolean {
+  if (d.length < 22) return false;
+  const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  // The end record sits in the last 22 bytes, or before a comment of up to 64 KB.
+  let end = -1;
+  for (let i = d.length - 22; i >= Math.max(0, d.length - 22 - 0xffff); i--) if (v.getUint32(i, true) === 0x06054b50) { end = i; break; }
+  if (end < 0) return false;
+  let count = v.getUint16(end + 10, true);
+  let size = v.getUint32(end + 12, true);
+  let at = v.getUint32(end + 16, true);
+  // Zip64: the real values are in the Zip64 end record, found through the locator just before.
+  if ((at === 0xffffffff || count === 0xffff) && end >= 20 && v.getUint32(end - 20, true) === 0x07064b50) {
+    const z = Number(v.getBigUint64(end - 12, true));
+    if (z + 56 <= d.length && v.getUint32(z, true) === 0x06064b50) {
+      count = Number(v.getBigUint64(z + 32, true)); size = Number(v.getBigUint64(z + 40, true)); at = Number(v.getBigUint64(z + 48, true));
+    }
+  }
+  // Data added in front (self-extracting archives) moves the directory: it always ends where the end record starts.
+  if (at + 4 > d.length || v.getUint32(at, true) !== 0x02014b50) at = end - size;
+  for (let i = 0, p = at; i < count && p >= 0 && p + 46 <= d.length; i++) {
+    if (v.getUint32(p, true) !== 0x02014b50) break;
+    if (v.getUint16(p + 8, true) & 1) return true;
+    p += 46 + v.getUint16(p + 28, true) + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  return false;
+}
+
+/** Unpacks a ZIP. A locked one (any entry with a password) goes to `onLocked` instead, when given. */
+export async function extractZip(file: File, onLocked?: () => Promise<Output[]>): Promise<Output[]> {
   const data = await bytesOf(file);
+  if (onLocked && isLockedZip(data)) return onLocked();
   let total = 0;
   let files: Record<string, Uint8Array>;
   try {

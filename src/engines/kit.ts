@@ -12,7 +12,7 @@ export type OptionSpec = When & (
   | { kind: 'number'; id: string; label: string; min: number; max: number; default: number; suffix?: string; step?: number }
   | { kind: 'toggle'; id: string; label: string; default: boolean }
   | { kind: 'select'; id: string; label: string; choices: { value: string; label: string }[]; default: string }
-  | { kind: 'text'; id: string; label: string; default: string; placeholder?: string; mono?: boolean }
+  | { kind: 'text'; id: string; label: string; default: string; placeholder?: string; mono?: boolean; secret?: boolean; autoComplete?: 'new-password' | 'off' }
   | { kind: 'textarea'; id: string; label: string; default: string; placeholder?: string; mono?: boolean; rows?: number }
   | { kind: 'color'; id: string; label: string; default: string }
 );
@@ -49,6 +49,12 @@ export type Engine = EachEngine | CombineEngine | ExpandEngine | InspectEngine;
 
 export function defaultOptions(engine: { options: OptionSpec[] }): Options {
   return Object.fromEntries(engine.options.map((o) => [o.id, o.default]));
+}
+
+/** The settings that may be kept (history, "Use again"): every secret, such as a password, is left out. */
+export function withoutSecrets(specs: OptionSpec[], o: Options): Options {
+  const hidden = new Set(specs.filter((s) => s.kind === 'text' && s.secret).map((s) => s.id));
+  return Object.fromEntries(Object.entries(o).filter(([id]) => !hidden.has(id)));
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -93,6 +99,8 @@ export const tog = (id: string, label: string, def: boolean, when?: When['when']
 export const rng = (id: string, label: string, min: number, max: number, def: number, suffix = '', step = 1, when?: When['when']): OptionSpec => ({ kind: 'range', id, label, min, max, step, default: def, suffix, when });
 export const num = (id: string, label: string, min: number, max: number, def: number, suffix = '', when?: When['when']): OptionSpec => ({ kind: 'number', id, label, min, max, default: def, suffix, when });
 export const txt = (id: string, label: string, def: string, placeholder = '', when?: When['when'], mono = false): OptionSpec => ({ kind: 'text', id, label, default: def, placeholder, when, mono });
+/** A password box: hidden while typing, never saved. `new-password` when it sets a password, `off` when it opens something. */
+export const secret = (id: string, label: string, placeholder = '', autoComplete: 'new-password' | 'off' = 'off', when?: When['when']): OptionSpec => ({ kind: 'text', id, label, default: '', placeholder, secret: true, autoComplete, when });
 export const area = (id: string, label: string, def: string, placeholder = '', rows = 5, mono = false, when?: When['when']): OptionSpec => ({ kind: 'textarea', id, label, default: def, placeholder, rows, mono, when });
 export const col = (id: string, label: string, def: string, when?: When['when']): OptionSpec => ({ kind: 'color', id, label, default: def, when });
 

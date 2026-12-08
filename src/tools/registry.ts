@@ -57,7 +57,7 @@ const FILE_TOOLS = [
   'image-to-pdf', 'pdf-merger',
   'pdf-splitter', 'pdf-page-extractor', 'pdf-page-remover', 'pdf-page-rotator', 'pdf-page-reorderer',
   'pdf-to-jpg', 'pdf-to-png', 'pdf-to-text',
-  'zip-creator', 'zip-extractor', 'tar-extractor', 'gzip-extractor', 'file-compressor', 'file-splitter', 'file-merger',
+  'zip-creator', 'zip-extractor', 'zip-password-protector', 'tar-extractor', 'gzip-extractor', 'file-compressor', 'file-splitter', 'file-merger',
   'file-renamer', 'batch-file-renamer', 'file-hash-generator', 'file-checksum-verifier', 'file-size-calculator',
   'mime-type-detector', 'file-format-detector',
   // Milestone 3: image editing and utilities

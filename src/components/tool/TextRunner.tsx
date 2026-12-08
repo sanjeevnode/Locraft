@@ -3,7 +3,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
-import { defaultOptions, type Options } from '@/engines/kit';
+import { defaultOptions, withoutSecrets, type Options } from '@/engines/kit';
 import { textEngineFor, type TextEngine, type TextResult } from '@/engines/text';
 import { downloadBlob } from '@/lib/download';
 import { recordUse, repeatOptions } from '@/lib/history';
@@ -76,7 +76,7 @@ export default function TextRunner({ slug, name }: { slug: string; name: string 
         // Count a use once per visit, when something real came out (not for an empty box).
         if (!recorded.current && (input.trim() || engine.input === 'none') && (r.output || r.file || r.stats || r.diff || r.tree !== undefined) && r.message?.tone !== 'danger') {
           recorded.current = true;
-          setTimeout(() => recordUse(slug, 0, options), 0);
+          setTimeout(() => recordUse(slug, 0, withoutSecrets(engine.options, options)), 0);
         }
       } catch (e) {
         if (id === seq.current) setResult({ message: { tone: 'danger', title: 'Something went wrong', text: String((e as Error)?.message || e) } });

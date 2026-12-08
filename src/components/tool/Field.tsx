@@ -1,6 +1,23 @@
+import { useState } from 'react';
 import type { OptionSpec } from '@/engines';
+import { IconButton } from '@/components/ui/IconButton';
 
 const HEX = /^#[0-9a-f]{6}$/i;
+
+/** A password: hidden while typing, with a button to show it. Its value lives only in this tab's memory. */
+function SecretField({ id, spec, value, onChange }: { id: string; spec: Extract<OptionSpec, { kind: 'text' }>; value: string; onChange: (v: string) => void }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={id}>{spec.label}</label>
+      <div className="field__secret">
+        <input id={id} className="textfield" type={shown ? 'text' : 'password'} spellCheck={false} autoCapitalize="off" autoCorrect="off"
+          autoComplete={spec.autoComplete ?? 'off'} value={value} placeholder={spec.placeholder} onChange={(e) => onChange(e.target.value)} />
+        <IconButton icon={shown ? 'eye-off' : 'eye'} label={shown ? 'Hide password' : 'Show password'} aria-controls={id} onClick={() => setShown((s) => !s)} />
+      </div>
+    </div>
+  );
+}
 
 /** One setting control: segmented choice, select, range, number, text, colour or switch. */
 export function Field({ spec, value, onChange }: { spec: OptionSpec; value: string | number | boolean; onChange: (v: string | number | boolean) => void }) {
@@ -48,6 +65,7 @@ export function Field({ spec, value, onChange }: { spec: OptionSpec; value: stri
       </div>
     );
   }
+  if (spec.kind === 'text' && spec.secret) return <SecretField id={id} spec={spec} value={String(value)} onChange={onChange} />;
   if (spec.kind === 'text') {
     return (
       <div className="field">

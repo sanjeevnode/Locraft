@@ -2,7 +2,7 @@
 import type { OutputType } from './image';
 import { baseName, extensionOf, formatBytes } from '@/lib/format';
 import { ToolError } from './errors';
-import { ACCEPT, plural, type Engine, type EachEngine, type ExpandEngine, type InspectEngine, type Options, type OptionSpec } from './kit';
+import { ACCEPT, plural, secret, seg, type Engine, type EachEngine, type ExpandEngine, type InspectEngine, type Options, type OptionSpec } from './kit';
 import { IMAGE_ENGINES } from './defs/image';
 import { PDF_ENGINES } from './defs/pdf';
 import { DOC_ENGINES } from './defs/docs';
@@ -257,9 +257,34 @@ const BASE_ENGINES: Record<string, () => Engine> = {
     },
   }),
   'zip-extractor': () => ({
-    mode: 'expand', accept: ACCEPT.ZIP.types, acceptLabel: ACCEPT.ZIP.label, options: [],
+    mode: 'expand', accept: ACCEPT.ZIP.types, acceptLabel: ACCEPT.ZIP.label,
+    options: [secret('password', 'Password', 'Only for locked ZIPs')],
     action: (n) => `Extract ${plural(n, 'archive')}`,
-    run: async (file, _o, progress) => { progress(0.3); return (await files_()).extractZip(file); },
+    run: async (file, o, progress) => {
+      progress(0.1);
+      // Unlocked ZIPs keep the quick path. zip.js loads only when an entry is locked.
+      return (await files_()).extractZip(file, async () => {
+        const password = String(o.password ?? '');
+        if (!password) throw new ToolError('password_protected', 'This ZIP is locked. Type its password, then try again.');
+        return (await import('./ziplock')).unlockZip(file, password, progress);
+      });
+    },
+  }),
+  'zip-password-protector': () => ({
+    mode: 'combine', minFiles: 1, accept: ACCEPT.ANY.types, acceptLabel: ACCEPT.ANY.label,
+    options: [
+      secret('password', 'Password', 'Type a password', 'new-password'),
+      seg('method', 'Encryption', 'aes', [['aes', 'AES-256'], ['zipcrypto', 'ZipCrypto']]),
+    ],
+    note: 'AES-256 is strong, but some built-in unzip tools cannot open it. 7-Zip opens both kinds. ZipCrypto opens almost everywhere, but it is weak. File names stay visible, and a lost password cannot be recovered.',
+    action: (n) => `Lock ${plural(n, 'file')}`,
+    run: async (files, o, progress) => {
+      const password = String(o.password ?? '');
+      if (!password) throw new ToolError('invalid_input', 'Type a password to lock the files with.');
+      const { lockFiles } = await import('./ziplock');
+      const blob = await lockFiles(files, password, o.method === 'zipcrypto' ? 'zipcrypto' : 'aes', progress);
+      return { blob, name: files.length === 1 ? `${baseName(files[0].name)}.zip` : 'locked-files.zip' };
+    },
   }),
   'tar-extractor': () => ({
     mode: 'expand', accept: ACCEPT.TAR.types, acceptLabel: ACCEPT.TAR.label, options: [],
