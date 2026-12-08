@@ -2,7 +2,7 @@ export const SITE = {
   name: 'Locraft',
   tagline: 'Every file tool, on your device.',
   description: 'Free file tools that run entirely in your browser. Convert, compress and edit images, PDFs and documents. Your files never leave your device.',
-  toolCount: 158,
+  toolCount: 163,
   repoUrl: 'https://github.com/sanjeevnode/locraft',
   requestToolUrl: 'https://github.com/sanjeevnode/locraft/issues/new?title=Tool%20request%3A%20',
   creator: {

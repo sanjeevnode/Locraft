@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
 import { PDFDocument } from 'pdf-lib';
 
-const PORT = 4329;
+const PORT = Number(process.env.PORT) || 4329;
 let BASE = `http://localhost:${PORT}`;
 const ART = new URL('./artifacts/', import.meta.url).pathname;
 mkdirSync(ART, { recursive: true });
@@ -388,9 +388,9 @@ await test('UUID Generator makes valid UUIDs and downloads them', async () => {
   assert(out.name === 'uuids.txt' && out.bytes.toString().split('\n').length === 5, out.name);
 });
 
-await test('every one of the 158 tool pages has a working tool', async () => {
+await test('every one of the 163 tool pages has a working tool', async () => {
   const slugs = readdirSync(new URL('../../dist/tools/', import.meta.url)).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5));
-  assert(slugs.length === 158, `${slugs.length} tool pages`);
+  assert(slugs.length === 163, `${slugs.length} tool pages`);
   const soon = [];
   for (const slug of slugs) {
     const html = await (await fetch(`${BASE}/tools/${slug}`)).text();
@@ -462,7 +462,8 @@ const pdfFile = async () => ({ name: 'report.pdf', mimeType: 'application/pdf', 
 const suiteContext = { test, assert, page, browser, base: BASE, upstash, brevo, errors, downloadNamed, uploadAndRun, download, png, png2, fixture, pngSize, makePdf, makePng, widths, ART, pdfFile };
 const only = process.env.SUITE;
 inSuite = true;
-for (const name of ['image', 'pdf', 'docs', 'more', 'flow', 'admin']) {
+// New tools each have their own suite file, so they can be built side by side.
+for (const name of ['image', 'pdf', 'docs', 'more', 'flow', 'admin', 'kb', 'pdfword', 'ziplock', 'redact', 'passwords']) {
   if (only && only !== name) continue;
   const path = new URL(`./suites/${name}.mjs`, import.meta.url);
   if (existsSync(path)) await (await import(path.href)).default(suiteContext);

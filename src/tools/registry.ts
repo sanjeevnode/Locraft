@@ -118,8 +118,10 @@ const SECTIONS: Section[] = [
   ] },
   { category: 'image', group: 'Editing', rows: [
     ['Image Cropper', 'Crop images to any size or aspect ratio.', 'JPG,PNG,WEBP', 'cr'],
+    ['Image Redactor', 'Blur, pixelate or black out parts of a picture.', 'JPG,PNG,WEBP', 'pr'],
     ['Image Resizer', 'Resize images to exact pixel sizes.', 'JPG,PNG,WEBP', 'cr'],
     ['Image Compressor', 'Make photos smaller without visible loss.', 'JPG,PNG,WEBP', 'cp'],
+    ['Compress Image to KB', 'Shrink a photo to the size a form asks for, such as 100 KB.', 'JPG,PNG,WEBP', 'cp'],
     ['Image Rotator', 'Rotate images by 90, 180 or 270 degrees.', 'JPG,PNG,WEBP', 'rt'],
     ['Image Flipper', 'Mirror images horizontally or vertically.', 'JPG,PNG,WEBP', 'rt'],
     ['Image Sharpener', 'Bring out detail in soft photos.', 'JPG,PNG,WEBP', 'ad'],
@@ -156,6 +158,7 @@ const SECTIONS: Section[] = [
   { category: 'pdf', group: 'Conversion', rows: [
     ['Image to PDF', 'Combine images into one PDF.', 'JPG,PNG,PDF', 'cv'],
     ['PDF to JPG', 'Save each PDF page as a JPG image.', 'PDF,JPG', 'cv'],
+    ['PDF to Word', 'Turn the text of a PDF into an editable Word document.', 'PDF,DOCX', 'cv'],
     ['PDF to PNG', 'Save each PDF page as a PNG image.', 'PDF,PNG', 'cv'],
     ['PDF to Text', 'Extract the text from a PDF.', 'PDF,TXT', 'cv'],
     ['HTML to PDF', 'Turn an HTML file into a PDF.', 'HTML,PDF', 'cv'],
@@ -223,6 +226,7 @@ const SECTIONS: Section[] = [
   { category: 'archive', group: 'Archive and file', rows: [
     ['ZIP Creator', 'Bundle files into a ZIP archive.', 'ZIP', 'mg'],
     ['ZIP Extractor', 'Open ZIP files and save what is inside.', 'ZIP', 'ex'],
+    ['ZIP Password Protector', 'Lock files in a ZIP with a password.', 'ZIP', 'pr'],
     ['RAR Extractor', 'Open RAR archives.', 'RAR', 'ex'],
     ['7Z Extractor', 'Open 7Z archives.', '7Z', 'ex'],
     ['TAR Extractor', 'Open TAR archives.', 'TAR', 'ex'],
@@ -266,6 +270,7 @@ const SECTIONS: Section[] = [
   ] },
   { category: 'dev', group: 'Developer', rows: [
     ['UUID Generator', 'Generate random UUIDs.', 'UUID', 'cat'],
+    ['Password Generator', 'Make strong random passwords on your device.', 'TXT', 'pr'],
     ['JSON Viewer', 'Explore JSON as a collapsible tree.', 'JSON', 'cat'],
     ['JSON Minifier', 'Strip whitespace from JSON.', 'JSON', 'cp'],
     ['JWT Decoder', 'Read the header and payload of a JWT.', 'JWT', 'cat'],

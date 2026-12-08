@@ -23,6 +23,7 @@
     "@cantoo/pdf-lib": "^2.11.1",
     "@pdf-lib/fontkit": "^1.1.1",
     "@tesseract.js-data/eng": "^1.0.0",
+    "@zip.js/zip.js": "^2.25.1",
     "astro": "^7.4.14",
     "csso": "^5.0.5",
     "diff": "^9.0.0",

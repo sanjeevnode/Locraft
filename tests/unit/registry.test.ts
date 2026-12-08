@@ -5,12 +5,12 @@ import { ENGINES } from '@/engines';
 import { CUSTOM_TOOLS } from '@/components/custom/CustomTool';
 
 describe('tool registry', () => {
-  it('lists all 158 planned tools', () => {
-    expect(TOOLS).toHaveLength(158);
+  it('lists all 163 planned tools', () => {
+    expect(TOOLS).toHaveLength(163);
   });
 
   it('has the planned count in every category', () => {
-    const expected = { image: 51, pdf: 33, document: 22, archive: 16, text: 24, dev: 12 };
+    const expected = { image: 53, pdf: 34, document: 22, archive: 17, text: 24, dev: 13 };
     for (const [id, count] of Object.entries(expected)) expect(toolsIn(id as never)).toHaveLength(count);
   });
 
@@ -37,7 +37,7 @@ describe('tool registry', () => {
   });
 
   it('has every planned tool working', () => {
-    expect(AVAILABLE.size).toBe(158);
+    expect(AVAILABLE.size).toBe(163);
     expect(TOOLS.filter((t) => t.status !== 'available').map((t) => t.slug)).toEqual([]);
   });
 

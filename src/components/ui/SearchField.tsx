@@ -1,4 +1,5 @@
 import { useId, type InputHTMLAttributes, type Ref } from 'react';
+import { SITE } from '@/lib/site';
 import { Icon } from './Icon';
 
 export interface SearchFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
@@ -8,7 +9,7 @@ export interface SearchFieldProps extends Omit<InputHTMLAttributes<HTMLInputElem
   inputRef?: Ref<HTMLInputElement>;
 }
 
-export function SearchField({ size = 'md', shortcut = '/', label = 'Search tools', placeholder = 'Search 158 tools', className, inputRef, id: idProp, ...rest }: SearchFieldProps) {
+export function SearchField({ size = 'md', shortcut = '/', label = 'Search tools', placeholder = `Search ${SITE.toolCount} tools`, className, inputRef, id: idProp, ...rest }: SearchFieldProps) {
   const autoId = useId();
   const id = idProp ?? autoId;
   return (
