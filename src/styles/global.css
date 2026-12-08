@@ -25,8 +25,8 @@ img { max-width: 100%; }
 
 /* ---------- Header ---------- */
 .site-header { position: sticky; top: 0; z-index: 20; background: var(--surface-200); border-bottom: 1px solid var(--line); }
-.site-header .container { display: flex; align-items: center; gap: var(--space-6); height: 56px; }
-@media (min-width: 768px) { .site-header .container { height: var(--header-height); } }
+.site-header .container { display: flex; align-items: center; gap: var(--space-6); height: var(--header-height); }
+@media (max-width: 767px) { :root { --header-height: 56px; } }
 .wordmark { font: italic 400 30px/1 var(--font-serif); letter-spacing: -.01em; color: var(--accent-ink); text-decoration: none; }
 .nav { display: none; gap: var(--space-5); }
 .nav a { font: 600 14px/20px var(--font-sans); color: var(--ink-muted); text-decoration: none; }
@@ -291,19 +291,7 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .tree__meta { color: var(--ink-muted); font-size: 12px; }
 .tree__leaf { padding-left: 14px; }
 
-/* ---- Hands-on editors (crop, colour picker, PDF editor, forms) ---- */
-.studio { display: grid; gap: var(--space-6); align-items: start; }
-@media (min-width: 1024px) { .studio { grid-template-columns: minmax(0, 1fr) 340px; } }
-.studio__main { min-width: 0; }
-.studio__stack { display: flex; flex-direction: column; gap: var(--space-3); }
-.studio__panel { gap: var(--space-4); }
-.studio__file { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
-.studio__file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/20px var(--font-sans); }
-.studio__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.studio__readout { margin-left: auto; font: 500 13px/18px var(--font-mono); }
-@media (max-width: 1023px) { .studio .runner__primary { display: none; } body:has(.studio__actionbar) { padding-bottom: calc(84px + env(safe-area-inset-bottom)); } }
-.field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-.crop-stage { display: flex; justify-content: center; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: repeating-conic-gradient(var(--surface-300) 0 25%, var(--surface-200) 0 50%) 0 0 / 16px 16px; }
+/* ---- Hands-on editors: crop box, colour picker, page overlay ---- */
 .crop, .picker { position: relative; display: inline-block; max-width: 100%; line-height: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
 .crop__image canvas { display: block; max-width: 100%; max-height: 64vh; width: auto; height: auto; }
 .picker { cursor: crosshair; }
@@ -336,12 +324,6 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .runner__primary .lc-btn__label, .runner__actionbar .lc-btn__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* PDF editor, signer, redactor */
-.pdftools { display: flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
-.pdftools__btn { display: inline-flex; align-items: center; gap: var(--space-2); height: 40px; padding: 0 var(--space-3); border: 0; border-radius: 8px; background: transparent; color: var(--ink-muted); font: 600 14px/20px var(--font-sans); cursor: pointer; }
-.pdftools__btn:hover { background: var(--surface-300); color: var(--ink); }
-.pdftools__btn.on { background: var(--brand-surface, var(--surface-300)); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.pdftools__btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
-.pdfhint { margin: 0; font-size: 13px; }
 .pdfpage { position: relative; width: 100%; max-width: 1000px; margin: 0 auto; container-type: inline-size; background: #fff; border-radius: 4px; box-shadow: var(--shadow-md); overflow: hidden; }
 .pdfpage__canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pdfpage__overlay { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -649,6 +631,8 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .bench__tool:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
 .bench__tool:disabled { background: transparent; color: var(--line-strong); cursor: not-allowed; }
 .bench__tool--phone { display: none; }
+.bench__tool-row { display: contents; }
+.bench__tool-sep { display: none; }
 .bench__hint { margin-left: auto; padding: 0 var(--space-2); font: 500 13px/18px var(--font-sans); color: var(--ink-muted); }
 .bench__subbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); }
 .bench__body { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 560px; }
@@ -675,22 +659,42 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 @media (max-width: 1023px) {
   .bench__body--rail { grid-template-columns: minmax(0, 1fr); }
   .bench__rail { display: none; }
+  /* Room for the file name: Choose another becomes an icon (its name stays for screen readers). */
+  .bench__another .lc-btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bench__another { width: 40px; padding: 0; justify-content: center; }
 }
 @media (max-width: 639px) {
   .bench { margin: 0 calc(var(--space-4) * -1); border-radius: 0; border-left: 0; border-right: 0; }
   .bench__top { padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); }
   .bench__actions, .bench__hint { display: none; }
-  .bench__another .lc-btn__label, .bench__download .lc-btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .bench__another { width: 40px; padding: 0; justify-content: center; }
+  .bench__download .lc-btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .bench__download { width: 44px; min-width: 0; height: 44px; padding: 0; justify-content: center; }
   .bench__canvas { padding: var(--space-4) var(--space-3) var(--space-6); }
   .bench--props .bench__canvas { padding-top: var(--space-4); }
-  /* Tools: a bar at the bottom that scrolls sideways; the selected item's settings sit just above it */
-  .bench--tools .bench__tools { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 30; flex-wrap: nowrap; gap: var(--space-1); padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom)); overflow-x: auto; scrollbar-width: none; border: 0; border-top: 1px solid var(--line); background: var(--surface-200); }
-  .bench--tools .bench__tool { flex: none; flex-direction: column; justify-content: center; gap: 4px; width: 68px; height: 56px; padding: 0; font-size: 12px; line-height: 16px; }
+  /* Tools: one row of icons along the bottom, with a caption naming the tool and what to do.
+     The selected item's settings join it from above as one panel. */
+  .bench { --bench-bar: 61px; }
+  .bench:has(.bench__hint) { --bench-bar: 81px; }
+  .bench__body { min-height: 0; }
+  .bench--tools .bench__tools { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 30; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--space-1); padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); background: var(--surface-200); }
+  .bench--tools .bench__hint { display: block; order: -1; margin: 0; padding: 0 var(--space-2); overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/16px var(--font-sans); }
+  .bench--tools .bench__tool-row { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .bench--tools .bench__tool-row::-webkit-scrollbar { display: none; }
+  .bench--tools .bench__tool { flex: 1 0 auto; justify-content: center; min-width: 40px; height: 44px; padding: 0 var(--space-2); }
+  .bench--tools .bench__tool:has(.bench__tool-label) { max-width: 72px; }
+  /* Few tools: a centred group. Auto margins drop to 0 when the row scrolls, so the first tool stays reachable. */
+  .bench--tools .bench__tool-row > :first-child { margin-left: auto; }
+  .bench--tools .bench__tool-row > :last-child { margin-right: auto; }
+  .bench--tools .bench__tool-sep { display: block; flex: none; align-self: center; width: 1px; height: 24px; margin: 0 var(--space-1); background: var(--line); }
+  .bench--tools .bench__tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .bench__tool--phone { display: inline-flex; }
-  .bench__props { position: fixed; top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); left: var(--space-3); right: var(--space-3); transform: none; max-width: none; }
-  body:has(.bench--tools) { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .bench__props { position: fixed; top: auto; left: 0; right: 0; bottom: calc(var(--bench-bar) + env(safe-area-inset-bottom)); z-index: 29; transform: none; max-width: none; flex-wrap: wrap; justify-content: flex-start; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-2); overflow: visible; white-space: normal; border: 0; border-top: 1px solid var(--line); border-radius: var(--radius-md) var(--radius-md) 0 0; box-shadow: var(--shadow-md); }
+  .bench__props #obj-text { flex: 1 1 100%; width: auto; }
+  .bench__props .range { flex: 1 1 60px; width: auto; min-width: 60px; }
+  .bench__props .bench__sep { display: none; }
+  .bench__props > div > .lc-icon-btn:last-child, .bench__props .lc-icon-btn[aria-label="Remove"] { margin-left: auto; }
+  body:has(.bench--tools) { padding-bottom: calc(var(--bench-bar, 88px) + 8px + env(safe-area-inset-bottom)); }
+  body:has(.bench__props) { padding-bottom: calc(var(--bench-bar, 88px) + 120px + env(safe-area-inset-bottom)); }
   .bench__foot { padding: var(--space-2) var(--space-4); }
 }
 .bench__zoom { min-width: 4ch; text-align: center; font: 500 13px/18px var(--font-mono); color: var(--ink-muted); }
@@ -701,8 +705,8 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .bench__subbar .textfield { width: 240px; height: 36px; }
 .bench .pdfpage { margin: 0 auto; }
 @media (max-width: 639px) {
-  .bench__subbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .bench__subbar > * { flex: none; }
+  .bench__subbar { padding: var(--space-2) var(--space-3); }
+  .bench__subbar .textfield { flex: 1 1 120px; width: auto; min-width: 0; }
   .bench__note { display: none; }
   .bench__props .textfield { width: 140px; }
   .bench__props .range { width: 80px; }

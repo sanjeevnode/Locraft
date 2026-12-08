@@ -20,7 +20,7 @@ interface Obj { id: string; page: number; kind: Kind; x: number; y: number; w: n
 type Mode = 'pdf-editor' | 'pdf-signer' | 'pdf-redactor';
 
 const TOOLS: Record<Mode, [Tool, string, IconName][]> = {
-  'pdf-editor': [['select', 'Select', 'arrow-up'], ['text', 'Text', 'type'], ['whiteout', 'Whiteout', 'eraser'], ['highlight', 'Highlight', 'pen'], ['box', 'Rectangle', 'square'], ['ellipse', 'Ellipse', 'globe'], ['image', 'Image', 'image']],
+  'pdf-editor': [['select', 'Select', 'arrow-up'], ['text', 'Text', 'type'], ['whiteout', 'Whiteout', 'eraser'], ['highlight', 'Highlight', 'pen'], ['box', 'Rectangle', 'square'], ['ellipse', 'Ellipse', 'ellipse'], ['image', 'Image', 'image']],
   'pdf-signer': [['select', 'Select', 'arrow-up'], ['signature', 'Signature', 'pen'], ['text', 'Text', 'type'], ['date', 'Date', 'clock']],
   'pdf-redactor': [['select', 'Select', 'arrow-up'], ['redact', 'Redact area', 'square']],
 };
@@ -331,11 +331,13 @@ export default function PdfStudio({ slug, name }: { slug: string; name: string }
   }
 
   const pickTool = (t: Tool) => { setTool(t); if (t === 'signature' && !signature) setPadOpen(true); if (t === 'image' && !pendingImage) imageInput.current?.click(); };
-  const hint = tool === 'select' ? 'Drag to move, drag the corner to resize, Delete to remove'
-    : DRAG_KINDS.has(tool) ? 'Drag on the page to draw the area'
-    : tool === 'signature' ? 'Click the page where your signature should go'
-    : tool === 'image' ? 'Click the page where the image should go'
-    : 'Click the page where the text should go';
+  const toolName = TOOLS[mode].find(([t]) => t === tool)?.[1] ?? '';
+  const hint = `${toolName}: ${tool === 'select' ? 'drag to move, use the corner to resize'
+    : DRAG_KINDS.has(tool) ? 'drag over the page to draw the area'
+    : tool === 'signature' ? 'choose where your signature goes on the page'
+    : tool === 'image' ? 'choose where the image goes on the page'
+    : tool === 'date' ? 'choose where the date goes on the page'
+    : 'choose where the text goes on the page'}`;
   const editedPages = new Set(objects.map((o) => o.page));
   const zoomBy = (dir: 1 | -1) => setZoom((z) => ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(z) + dir))]);
 
@@ -343,12 +345,12 @@ export default function PdfStudio({ slug, name }: { slug: string; name: string }
     <>
       {TOOLS[mode].map(([t, label, icon]) => (
         <button key={t} type="button" className="bench__tool" aria-pressed={tool === t} onClick={() => pickTool(t)}>
-          <Icon name={icon} size={18} />{label}
+          <Icon name={icon} size={18} /><span className="bench__tool-label">{label}</span>
         </button>
       ))}
-      {mode === 'pdf-signer' && signature ? <button type="button" className="bench__tool" onClick={() => setPadOpen(true)}><Icon name="pen" size={18} />New signature</button> : null}
-      <button type="button" className="bench__tool bench__tool--phone" onClick={undo} disabled={!past.current.length}><Icon name="undo" size={18} />Undo</button>
-      <button type="button" className="bench__tool bench__tool--phone" onClick={redo} disabled={!future.current.length}><Icon name="redo" size={18} />Redo</button>
+      {mode === 'pdf-signer' && signature ? <button type="button" className="bench__tool" onClick={() => setPadOpen(true)}><Icon name="pen" size={18} /><span className="bench__tool-label">New signature</span></button> : null}
+      <button type="button" className="bench__tool bench__tool--phone" onClick={undo} disabled={!past.current.length}><Icon name="undo" size={18} /><span className="bench__tool-label">Undo</span></button>
+      <button type="button" className="bench__tool bench__tool--phone" onClick={redo} disabled={!future.current.length}><Icon name="redo" size={18} /><span className="bench__tool-label">Redo</span></button>
     </>
   ) : undefined;
 
@@ -366,7 +368,7 @@ export default function PdfStudio({ slug, name }: { slug: string; name: string }
   const subbar = mode === 'pdf-redactor' && doc ? (
     <>
       <label className="bench__props-label" htmlFor="find">Find and redact</label>
-      <input id="find" className="textfield" value={find} placeholder="Name, number or word" onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') findAndRedact(); }} />
+      <input id="find" className="textfield" value={find} placeholder="Word or number" onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') findAndRedact(); }} />
       <Button variant="secondary" size="sm" onClick={findAndRedact} disabled={!doc || busy}>Find</Button>
       {[['@emails', 'Emails'], ['@phones', 'Phones'], ['@numbers', 'Long numbers']].map(([k, l]) => <button key={k} type="button" className="lc-chip" onClick={() => setFind(k)}>{l}</button>)}
       <span className="bench__note"><Icon name="info" size={16} />Redacted pages turn into pictures: the text is gone for good</span>

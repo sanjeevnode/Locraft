@@ -49,6 +49,7 @@ const ICONS = {
   pen: [['path', { d: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z' }], ['path', { d: 'm13.5 6.5 4 4' }]],
   type: [['path', { d: 'M5 7V5h14v2' }], ['path', { d: 'M12 5v14' }], ['path', { d: 'M9 19h6' }]],
   square: [['rect', { x: 4, y: 4, width: 16, height: 16, rx: 2 }]],
+  ellipse: [['path', { d: 'M3 12a9 7 0 1 0 18 0a9 7 0 1 0-18 0' }]],
   eraser: [['path', { d: 'M7 21h13' }], ['path', { d: 'm5 15 9-9a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8l-8 8H8l-3-3a1.4 1.4 0 0 1 0-2z' }]],
   undo: [['path', { d: 'M9 14 4 9l5-5' }], ['path', { d: 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11' }]],
   redo: [['path', { d: 'm15 14 5-5-5-5' }], ['path', { d: 'M20 9H9.5a5.5 5.5 0 0 0 0 11H13' }]],

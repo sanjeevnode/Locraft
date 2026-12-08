@@ -388,11 +388,13 @@ export default function CropStudio({ slug, name }: { slug: string; name: string 
       </>
     );
   }
-  // Rotate and Reset sit in the top bar on wide screens and at the end of the tool bar on phones.
+  // Rotate and Reset sit in the top bar on wide screens and at the start of the tool bar on phones,
+  // so they stay in view while the shapes scroll.
   const phoneTools = (
     <>
-      <button type="button" className="bench__tool bench__tool--phone crop-tool" onClick={rotate}><Icon name="rotate-cw" />Rotate</button>
-      <button type="button" className="bench__tool bench__tool--phone crop-tool" onClick={reset}><Icon name="undo" />Reset</button>
+      <button type="button" className="bench__tool bench__tool--phone crop-tool" onClick={rotate}><Icon name="rotate-cw" /><span className="bench__tool-label">Rotate</span></button>
+      <button type="button" className="bench__tool bench__tool--phone crop-tool" onClick={reset}><Icon name="undo" /><span className="bench__tool-label">Reset</span></button>
+      <span className="bench__tool-sep" aria-hidden="true" />
     </>
   );
   const actions = (
@@ -449,8 +451,8 @@ export default function CropStudio({ slug, name }: { slug: string; name: string 
       meta={canvas ? `${W} × ${H} px, ${formatBytes(file?.size ?? 0)}` : undefined}
       actions={actions}
       download={{ onClick: download, disabled: !canvas || !rect, busy }}
-      tools={<>{tools}{phoneTools}</>}
-      hint={mode === 'passport-photo-maker' ? undefined : 'Arrow keys move the box'}
+      tools={<>{phoneTools}{tools}</>}
+      hint={mode === 'passport-photo-maker' ? undefined : 'Drag the box or its corners'}
       subbar={canvas ? subbar : null}
       foot={foot}
       loading={loading && !canvas}

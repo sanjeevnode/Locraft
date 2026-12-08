@@ -110,7 +110,7 @@ export default function ColorPicker({ slug, name }: { slug: string; name: string
       <div className="color-bar__now" aria-live="polite">
         {picked.length
           ? <Swatch color={picked[0]} className="pick--bar" />
-          : <p className="color-bar__hint"><Icon name="pipette" size={16} />Click anywhere on the image to pick its colour</p>}
+          : <p className="color-bar__hint"><Icon name="pipette" size={16} />Pick any point on the image to get its colour</p>}
       </div>
       {dominant.length ? (
         <div className="color-bar__main">

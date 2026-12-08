@@ -2,36 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Dropzone } from '@/components/ui/Dropzone';
-import { Icon } from '@/components/ui/Icon';
 import { messageFor } from '@/engines/errors';
 import { formatBytes, splitFileName } from '@/lib/format';
 import { Loading } from '@/components/ui/PaperStack';
-
-/** Asks for one file, then shows its name with a "Choose another" button. */
-export function SingleFile({ file, onFile, accept, acceptTypes, title }: { file: File | null; onFile: (f: File | null) => void; accept: string; acceptTypes: string; title: string }) {
-  if (!file) return <Dropzone onFiles={(f) => onFile(f[0] ?? null)} accept={accept} acceptTypes={acceptTypes} multiple={false} title={title} buttonLabel="Choose a file" />;
-  return (
-    <div className="studio__file">
-      <span className="studio__file-name" title={file.name}>{file.name}</span>
-      <span className="muted">{formatBytes(file.size)}</span>
-      <Button size="sm" variant="ghost" icon="refresh" onClick={() => onFile(null)}>Choose another</Button>
-    </div>
-  );
-}
-
-/** The editor layout: work area on the left, settings and the download button on the right. */
-export function Studio({ stage, panel, bar, label }: { stage: ReactNode; panel: ReactNode; bar?: ReactNode; label: string }) {
-  return (
-    <div className="studio">
-      <div className="studio__main">{stage}</div>
-      <aside className="runner__panel studio__panel" aria-label={`${label} settings`}>
-        {panel}
-        <p className="runner__note"><Icon name="shield" size={16} />Runs in this tab, nothing is uploaded</p>
-      </aside>
-      {bar ? <div className="runner__actionbar studio__actionbar">{bar}</div> : null}
-    </div>
-  );
-}
 
 /** A file name on one line: cut in the middle, the end and extension always shown, spaces kept. */
 export function FileName({ name, className }: { name: string; className?: string }) {
@@ -63,7 +36,7 @@ export interface WorkbenchProps {
   download?: { onClick: () => void; disabled?: boolean; busy?: boolean; label?: string };
   /** Tool buttons (use the class "bench__tool"). On phones this row becomes the bottom bar. */
   tools?: ReactNode;
-  /** A short hint at the end of the tool row (wide screens). */
+  /** A short hint: at the end of the tool row on wide screens, above the bottom bar on phones. */
   hint?: ReactNode;
   /** An optional second row (find and redact, crop shapes…). */
   subbar?: ReactNode;
@@ -109,7 +82,7 @@ export function Workbench(p: WorkbenchProps) {
             </Button>
           ) : null}
         </div>
-        {p.tools ? <div className="bench__tools" role="toolbar" aria-label="Tools">{p.tools}{p.hint ? <span className="bench__hint">{p.hint}</span> : null}</div> : null}
+        {p.tools ? <div className="bench__tools" role="toolbar" aria-label="Tools"><div className="bench__tool-row">{p.tools}</div>{p.hint ? <span className="bench__hint">{p.hint}</span> : null}</div> : null}
         {p.subbar ? <div className="bench__subbar">{p.subbar}</div> : null}
         <div className={['bench__body', p.rail ? 'bench__body--rail' : ''].join(' ')}>
           {p.rail ? <nav className="bench__rail" aria-label="Pages">{p.rail}</nav> : null}
