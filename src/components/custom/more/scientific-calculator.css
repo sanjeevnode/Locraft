@@ -1,0 +1,74 @@
+/* Scientific Calculator: display, keypad and history. Tokens only, on the 4px grid. */
+.sci { display: grid; gap: var(--space-4); align-items: start; }
+@media (min-width: 1024px) { .sci { grid-template-columns: minmax(0, 1fr) 320px; } }
+
+.sci__main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
+
+.sci__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.sci__angle { min-width: 200px; }
+.sci__memory { font: 500 14px/20px var(--font-sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.sci__memory b { font-weight: 600; color: var(--ink); }
+
+/* The display: the calculation on top, the answer below in large digits. */
+.sci__display { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-100); }
+.sci__display:focus-within { box-shadow: 0 0 0 2px var(--surface-100), 0 0 0 4px var(--focus-ring); }
+.sci__display--error { border-color: var(--danger); }
+.sci__expr { width: 100%; min-width: 0; height: var(--control-md); padding: 0; border: 0; background: transparent; color: var(--ink); font: 450 20px/28px var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.sci__expr:focus { outline: none; }
+.sci__expr::placeholder { color: var(--ink-muted); }
+.sci__answer { display: flex; flex-direction: column; justify-content: flex-end; min-height: 48px; }
+.sci__result { display: block; color: var(--ink); font: 650 40px/48px var(--font-display); letter-spacing: -0.01em; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sci__result:empty { display: none; }
+.sci__preview { display: block; color: var(--ink-muted); font: 500 28px/48px var(--font-display); text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sci__error { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); margin: 0; color: var(--danger-ink); font: 500 14px/20px var(--font-sans); text-align: right; }
+
+/* Keypad: functions on the left, numbers on the right on wide screens; stacked on phones. */
+.sci__pad { display: grid; gap: var(--space-3); }
+@media (min-width: 768px) { .sci__pad { grid-template-columns: 5fr 4fr; align-items: start; } }
+.sci__side { display: flex; flex-direction: column; gap: var(--space-2); }
+.sci__keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
+.sci__keys--mem, .sci__keys--num { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.sci__key {
+  min-width: 0; height: var(--control-md); padding: 0 var(--space-1);
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--surface-100); color: var(--ink);
+  font: 500 16px/20px var(--font-sans); font-variant-numeric: tabular-nums;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 80ms ease;
+}
+.sci__key:hover { background: var(--surface-300); }
+.sci__key:active { transform: translateY(1px); }
+.sci__key:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface-200), 0 0 0 4px var(--focus-ring); }
+.sci__key--num { height: var(--control-lg); background: var(--surface-300); font: 600 20px/24px var(--font-display); }
+.sci__key--num:hover { background: var(--line); }
+.sci__key--op { height: var(--control-lg); background: var(--brand-soft); color: var(--brand-ink); border-color: transparent; font: 600 22px/24px var(--font-sans); }
+.sci__key--op:hover { border-color: var(--brand); background: var(--brand-soft); }
+.sci__key--eq { height: var(--control-lg); background: var(--accent); color: var(--on-accent); border-color: transparent; font: 650 24px/24px var(--font-display); }
+.sci__key--eq:hover { background: var(--accent-hover); }
+.sci__key--mem { height: var(--control-sm); color: var(--ink-muted); font: 600 14px/20px var(--font-sans); }
+@media (min-width: 768px) {
+  /* Both halves of the keypad end at the same line: 5 rows of functions beside memory plus 4 rows of numbers. */
+  .sci__key { height: 48px; }
+  .sci__key--mem { height: 40px; }
+  .sci__key--num, .sci__key--op, .sci__key--eq { height: 52px; }
+}
+
+.sci__help { margin: 0; color: var(--ink-muted); font: 400 14px/20px var(--font-sans); }
+
+/* History */
+.sci__history { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
+.sci__history-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--control-sm); }
+.sci__history-title { margin: 0; font: 600 14px/20px var(--font-sans); color: var(--ink); }
+.sci__list { display: flex; flex-direction: column; gap: var(--space-1); max-height: 480px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.sci__entry { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); width: 100%; padding: var(--space-2) var(--space-3); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink); text-align: right; cursor: pointer; transition: background-color 120ms ease; }
+.sci__entry:hover { background: var(--surface-300); }
+.sci__entry:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
+.sci__entry-expr { max-width: 100%; color: var(--ink-muted); font: 450 13px/18px var(--font-mono); overflow-wrap: anywhere; }
+.sci__entry-value { max-width: 100%; font: 600 18px/24px var(--font-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sci__empty { margin: 0; padding: var(--space-6) var(--space-4); border: 1px dashed var(--line-strong); border-radius: var(--radius-md); color: var(--ink-muted); font: 400 14px/20px var(--font-sans); text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sci__key, .sci__entry { transition: none; }
+  .sci__key:active { transform: none; }
+}
