@@ -308,8 +308,8 @@ export default async function everydayTime(t) {
         await p.waitForTimeout(150);
         const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         assert(overflow <= 0, `${slug} overflows by ${overflow}px`);
-        // The "How it works" steps about opening and downloading files are not shown on the timers.
-        if (await p.locator('.et').count()) assert(!(await p.locator('.howto--end').isVisible()), `${slug}: file steps hidden`);
+        // Timers have their own "How it works" steps, with nothing about opening or downloading a file.
+        if (await p.locator('.et').count()) assert(!/file/i.test(await p.locator('.howto--end').innerText()), `${slug}: no file steps`);
       }
       // A count of millions of days still fits inside its box.
       await p.goto(`${base}/tools/countdown-to-a-date#date=9999-12-31T23:59&tz=UTC&label=Far`);

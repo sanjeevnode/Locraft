@@ -4,7 +4,11 @@ import type { MoreSection } from '../registry';
 
 export const sections: MoreSection[] = [
   { category: 'everyday', group: 'Math', rows: [
-    ['Scientific Calculator', 'A full scientific calculator with trigonometry, logarithms, memory and history.', '', 'cat', 'custom'],
+    ['Scientific Calculator', 'A full scientific calculator with trigonometry, logarithms, memory and history.', '', 'cat', 'custom', [
+      ['Type or tap', 'Use the keys on screen or your keyboard.'],
+      ['See the answer as you go', 'The result shows before you press equals.'],
+      ['Look back', 'Past sums stay in the history while this tab is open.'],
+    ]],
     ['Fraction Calculator', 'Add, subtract, multiply or divide fractions and mixed numbers, with exact answers.', '', 'cat', 'text'],
     ['Percentage Change Calculator', 'See how much a value rose or fell, as a percentage.', '', 'cat', 'text'],
     ['Average Calculator', 'Find the mean, median and mode of a list of numbers.', '', 'cat', 'text'],

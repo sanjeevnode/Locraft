@@ -101,8 +101,8 @@ export default async function admin({ test, assert, base, upstash, brevo, errors
   await test('The dashboard shows the counted visit', async () => {
     const page = adminPage;
     await page.getByRole('button', { name: '7 days' }).click();
-    await page.locator('.stat').first().waitFor();
-    const tiles = await page.locator('.stat__value').allTextContents();
+    await page.locator('.kpi').first().waitFor();
+    const tiles = await page.locator('.kpi__value').allTextContents();
     assert(Number(tiles[1]) >= 3, `page views tile: ${tiles}`);
     await page.getByRole('link', { name: 'Word Counter' }).first().waitFor();
     await page.locator('.bars__name', { hasText: 'zzqx maker' }).waitFor();

@@ -3,7 +3,8 @@ import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { recordUse } from '@/lib/history';
 import { CalcError, evaluate, formatResult, plainNumber, type Angle } from '@/engines/more/lib/everyday-math-expr';
-import './scientific-calculator.css';
+// Inlined, so these styles load only on this page, not on every tool page.
+import css from './scientific-calculator.css?inline';
 
 type Action = 'eval' | 'clear' | 'back' | 'mc' | 'mr' | 'm+' | 'm-';
 interface Key { label: string; name: string; insert?: string; action?: Action; kind?: 'fn' | 'num' | 'op' | 'eq' | 'mem' }
@@ -202,6 +203,7 @@ export default function ScientificCalculator({ slug, name }: { slug: string; nam
 
   return (
     <div className="sci" ref={rootRef} aria-label={name} role="region">
+      <style>{css}</style>
       <div className="sci__main">
         <div className="sci__bar">
           <div className="seg sci__angle" role="radiogroup" aria-label="Angle unit">

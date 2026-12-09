@@ -28,11 +28,18 @@ function NumberField({ id, spec, value, onChange }: { id: string; spec: Extract<
   // Follow outside changes (Use again, a reset) without fighting the person typing.
   useEffect(() => { if (Number(text) !== value) setText(String(value)); }, [value]);
   const clamp = (n: number) => Math.max(spec.min, Math.min(spec.max, n));
+  const typed = Number(text);
+  // A number outside the range is not used: say so under the box, so the result above is not mistaken for it.
+  const outside = text.trim() !== '' && Number.isFinite(typed) && (typed < spec.min || typed > spec.max);
+  const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 6 });
+  // Phone keyboards: the decimal pad on iPhones has no minus key, so boxes that take negatives get the full keyboard.
+  const mode = spec.min < 0 ? 'text' : spec.step && spec.step < 1 ? 'decimal' : 'numeric';
   return (
     <div className="field">
       <label className="field__label" htmlFor={id}>{spec.label}</label>
       <div className="number">
-        <input id={id} type="text" inputMode={spec.step && spec.step < 1 ? 'decimal' : spec.min < 0 ? 'text' : 'numeric'} autoComplete="off" spellCheck={false}
+        <input id={id} type="text" inputMode={mode} autoComplete="off" spellCheck={false}
+          aria-invalid={outside || undefined} aria-describedby={outside ? `${id}-range` : undefined}
           value={text}
           onChange={(e) => {
             const t = e.target.value.replace(',', '.');
@@ -45,12 +52,13 @@ function NumberField({ id, spec, value, onChange }: { id: string; spec: Extract<
             if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
             e.preventDefault();
             const step = spec.step ?? 1;
-            const v = clamp(Math.round(((Number(text) || 0) + (e.key === 'ArrowUp' ? step : -step)) / step) * step);
-            const fixed = Number(v.toFixed(10));
+            // Add the step to what is in the box (36.6 goes to 37.6), keeping away from float noise.
+            const fixed = Number(clamp((Number.isFinite(typed) ? typed : value) + (e.key === 'ArrowUp' ? step : -step)).toFixed(10));
             setText(String(fixed)); onChange(fixed);
           }} />
         {spec.suffix ? <span>{spec.suffix}</span> : null}
       </div>
+      {outside ? <p className="field__error" id={`${id}-range`}>Enter {typed < spec.min ? `${fmt(spec.min)} or more` : `${fmt(spec.max)} or less`}</p> : null}
     </div>
   );
 }
@@ -62,12 +70,25 @@ export function Field({ spec, value, onChange }: { spec: OptionSpec; value: stri
     return (
       <div className="field">
         <span className="field__label" id={`${id}-label`}>{spec.label}</span>
-        <div className="seg" role="radiogroup" aria-labelledby={`${id}-label`}>
-          {spec.choices.map((c) => (
-            <button key={c.value} type="button" role="radio" aria-checked={value === c.value} className={value === c.value ? 'on' : undefined} onClick={() => onChange(c.value)}>
-              {c.label}
-            </button>
-          ))}
+        <div className="seg" role="radiogroup" aria-labelledby={`${id}-label`} onKeyDown={(e) => {
+          // Arrow keys move the choice, as in any radio group; only the chosen button is in the Tab order.
+          const dir = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+          if (!dir) return;
+          e.preventDefault();
+          const i = Math.max(0, spec.choices.findIndex((c) => c.value === value));
+          const n = spec.choices.length;
+          const next = (i + dir + n) % n;
+          onChange(spec.choices[next].value);
+          (e.currentTarget.children[next] as HTMLElement | undefined)?.focus();
+        }}>
+          {spec.choices.map((c, i) => {
+            const on = value === c.value || (i === 0 && !spec.choices.some((x) => x.value === value));
+            return (
+              <button key={c.value} type="button" role="radio" aria-checked={value === c.value} tabIndex={on ? 0 : -1} className={value === c.value ? 'on' : undefined} onClick={() => onChange(c.value)}>
+                {c.label}
+              </button>
+            );
+          })}
         </div>
       </div>
     );

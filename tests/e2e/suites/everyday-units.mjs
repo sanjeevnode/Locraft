@@ -143,7 +143,8 @@ export default async function everydayUnits(t) {
     assert(out.name === 'calorie-targets.tsv', out.name);
     const lines = out.bytes.toString('utf8').split('\n');
     assert(lines[0] === 'Activity\tFactor\tMaintenance\tMild loss\tLoss\tMild gain\tGain' && lines[3] === 'Moderate\t1.55\t2759\t2509\t2259\t3009\t3259', lines.join(' / '));
-    assert((await page.locator('.text-panels textarea[readonly]').inputValue()).split('\n')[2].startsWith('Lightly active\t1.375\t'), 'light activity row');
+    // Tab-separated results show as a table on the page.
+    assert((await page.locator('.result-table tbody tr').nth(1).locator('td').allTextContents()).slice(0, 2).join('|') === 'Lightly active|1.375', 'light activity row');
     await field('Age').fill('10');
     await page.getByRole('alert').filter({ hasText: 'Check the age' }).waitFor();
     // A resting burn below zero must never show as a target.
@@ -179,7 +180,7 @@ export default async function everydayUnits(t) {
     await field('Time').fill('1:00:00');
     await field('Pace per mile').fill('8:00');
     await statIs('Distance', '7.5 mi');
-    assert((await page.locator('.text-panels textarea[readonly]').inputValue()).split('\n')[0] === 'Split\tMile\tTime\tElapsed', 'splits header');
+    assert((await page.locator('.result-table th').allTextContents()).join('|') === 'Split|Mile|Time|Elapsed', 'splits header');
 
     // A typo in the time must not freeze the page building millions of splits.
     await page.getByRole('radio', { name: 'Kilometres', exact: true }).click();
@@ -187,7 +188,7 @@ export default async function everydayUnits(t) {
     await field('Pace per km').fill('0:01');
     await statIs('Distance', '6 billion km');
     await statIs('Time', '1,666,666 h 39 min');
-    assert(await page.locator('.text-panels textarea[readonly]').count() === 0, 'no splits table past 1,000 km');
+    assert(await page.locator('.result-table, .text-panels textarea[readonly]').count() === 0, 'no splits table past 1,000 km');
     assert(/Splits are listed for distances up to 1,000 km/.test(await note().textContent()), await note().textContent());
   });
 

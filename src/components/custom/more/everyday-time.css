@@ -1,10 +1,6 @@
 /* Timers and clocks of the everyday-time batch (World Clock, Countdown to a Date, Online Timer, Stopwatch,
    Pomodoro Timer). Tokens only, spacing on the 4px grid. Loaded by those components only. */
 
-/* The shared "How it works" steps under hands-on tools talk about opening and downloading a file.
-   These tools take no file, so the steps are left out on their pages. */
-.tool-live:has(.et) ~ .howto--end { display: none; }
-
 .et { display: grid; gap: var(--space-4); min-width: 0; }
 @media (min-width: 1024px) {
   .et--side { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }

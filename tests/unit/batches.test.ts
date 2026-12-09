@@ -1,7 +1,7 @@
 // Tools added in batches: every row has its engine (or editor) in the batch's own files, and nothing is orphaned.
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BATCH_OF, RUNNER, TOOLS } from '@/tools/registry';
+import { BATCH_OF, HOW_TO, RUNNER, TOOLS } from '@/tools/registry';
 import type { MoreEngines } from '@/engines/more';
 
 const engines = import.meta.glob<MoreEngines>('../../src/engines/more/*.ts', { eager: true });
@@ -42,5 +42,20 @@ describe('tools added in batches', () => {
 
   it('keeps names and slugs unique across all tools', () => {
     expect(new Set(TOOLS.map((t) => t.slug)).size).toBe(TOOLS.length);
+  });
+  it('inlines the styles of batch editors, so they load only on their own pages', () => {
+    // A plain CSS import from a lazily loaded editor is linked from every tool page by the bundler.
+    const dir = 'src/components/custom/more';
+    const files = existsSync(dir) ? readdirSync(dir).filter((f) => /\.(tsx?|jsx?)$/.test(f)) : [];
+    for (const f of files) expect(readFileSync(`${dir}/${f}`, 'utf8'), f).not.toMatch(/import\s+['"][^'"]+\.css['"]/);
+  });
+  it('gives own "How it works" steps as three short steps in plain sentences', () => {
+    for (const [slug, steps] of Object.entries(HOW_TO)) {
+      expect(steps.length, slug).toBe(3);
+      for (const [title, text] of steps) {
+        expect(title, slug).not.toMatch(/[.!]$/);
+        expect(text, slug).toMatch(/[^!]\.$/);
+      }
+    }
   });
 });

@@ -58,7 +58,7 @@ export default async function everydayMoney(t) {
     // Large amounts are shortened in the tile; the exact amount is in the rows.
     await shows('Final balance', '16,62,538');
     await row('Final balance', '16,62,537.73');
-    assert((await output().inputValue()).split('\n').length === 11, 'ten years in the table');
+    assert(await page.locator('.result-table tbody tr').count() === 10, 'ten years in the table');
     // A result of a quadrillion or more is refused in plain words, not shown as a 40-digit number.
     await fill({ 'Starting amount': 1000000000000, 'Interest rate': 100, Years: 100 });
     await alertTitled('The result is too large to show').waitFor();

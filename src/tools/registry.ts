@@ -100,7 +100,9 @@ type Section = { category: Category; group: string; rows: Row[] };
  * src/engines/more/<batch>.ts (same file name) and load only on that batch's tool pages.
  * formats may be '' for tools that take no file (calculators).
  */
-export type MoreRow = [name: string, description: string, formats: string, tile: TileCode, runner: Exclude<Runner, 'inspect'>];
+export type MoreRow = [name: string, description: string, formats: string, tile: TileCode, runner: Exclude<Runner, 'inspect'>, howTo?: HowTo];
+/** Three "How it works" steps, [title, sentence], for a tool whose steps differ from its kind's usual ones (timers, players). */
+export type HowTo = [title: string, text: string][];
 export type MoreSection = { category: Category; group: string; rows: MoreRow[] };
 const MORE = import.meta.glob<{ sections: MoreSection[] }>('./more/*.ts', { eager: true });
 const MORE_SECTIONS: (MoreSection & { batch: string })[] = Object.entries(MORE)
@@ -109,6 +111,9 @@ const MORE_SECTIONS: (MoreSection & { batch: string })[] = Object.entries(MORE)
 
 /** Which batch file holds each batch tool (its engines are in src/engines/more/<batch>.ts). */
 export const BATCH_OF: Record<string, string> = Object.fromEntries(MORE_SECTIONS.flatMap((s) => s.rows.map((r) => [slugify(r[0]), s.batch])));
+
+/** Tools with their own "How it works" steps. */
+export const HOW_TO: Record<string, HowTo> = Object.fromEntries(MORE_SECTIONS.flatMap((s) => s.rows.filter((r) => r[5]).map((r) => [slugify(r[0]), r[5]!])));
 
 export const RUNNER: Record<string, Runner> = Object.fromEntries([
   ...FILE_TOOLS.map((s) => [s, 'file']), ...TEXT_TOOLS.map((s) => [s, 'text']), ...CUSTOM_TOOLS.map((s) => [s, 'custom']),
@@ -333,6 +338,17 @@ export const CATEGORIES: CategoryInfo[] = ALL_CATEGORIES.filter((c) => TOOLS.som
 export const toolBySlug = new Map(TOOLS.map((t) => [t.slug, t]));
 export const categoryById = new Map(CATEGORIES.map((c) => [c.id, c]));
 export const toolsIn = (category: Category) => TOOLS.filter((t) => t.category === category);
+
+/** The order groups are listed in on a category page; groups not named here follow in the order they appear. */
+const GROUP_ORDER: Partial<Record<Category, string[]>> = {
+  everyday: ['Money', 'Business', 'Math', 'Random', 'Units', 'Health', 'Date and time', 'Timers', 'Codes'],
+};
+export function groupsIn(category: Category): string[] {
+  const seen = [...new Set(toolsIn(category).map((t) => t.group))];
+  const order = GROUP_ORDER[category] ?? [];
+  const rank = (g: string) => (order.includes(g) ? order.indexOf(g) : order.length + seen.indexOf(g));
+  return seen.sort((a, b) => rank(a) - rank(b));
+}
 export const tileUrl = (tile: TileName) => `/illustrations/${tile}.svg`;
 export const toolUrl = (tool: Pick<Tool, 'slug'>) => `/tools/${tool.slug}`;
 export const categoryUrl = (c: Pick<CategoryInfo, 'slug'>) => `/category/${c.slug}`;

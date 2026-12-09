@@ -53,6 +53,28 @@ function InputPanel({ label, value, onChange, engine, sample }: { label: string;
   );
 }
 
+const TABLE_LIMIT = 500;
+// A cell that reads as a number or amount ("1,234.50", "-3%", "$12", "5:00") is right-aligned with its column.
+const NUMERIC = /^[−+-]?[$€£₹¥]?\d[\d,.:\s]*(%|[a-z]{0,3})?$/i;
+
+/** Tab-separated results (schedules, splits, tables of values) shown as a table. Copy and Download still give the TSV. */
+function TsvTable({ text, labelledBy }: { text: string; labelledBy: string }) {
+  const [head = [], ...body] = text.replace(/\n+$/, '').split('\n').map((l) => l.split('\t'));
+  const shown = body.slice(0, TABLE_LIMIT);
+  const numeric = head.map((_, c) => shown.length > 0 && shown.every((r) => !r[c] || NUMERIC.test(r[c].trim())));
+  return (
+    <>
+      <div className="result-table" role="region" aria-labelledby={labelledBy} tabIndex={0}>
+        <table>
+          <thead><tr>{head.map((h, c) => <th key={c} scope="col" className={numeric[c] ? 'num' : undefined}>{h}</th>)}</tr></thead>
+          <tbody>{shown.map((r, i) => <tr key={i}>{head.map((_, c) => <td key={c} className={numeric[c] ? 'num' : undefined}>{r[c] ?? ''}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+      {body.length > TABLE_LIMIT ? <p className="result-table__more">Showing the first {TABLE_LIMIT} of {body.length.toLocaleString('en-US')} rows. Copy or download to get them all.</p> : null}
+    </>
+  );
+}
+
 /** Text and developer tools: live input → result, entirely in this tab. */
 export default function TextRunner({ slug, name }: { slug: string; name: string }) {
   const engine = useEngine(slug, textEngineFor, loadTextEngine);
@@ -157,7 +179,9 @@ function TextTool({ slug, name, engine }: { slug: string; name: string; engine: 
             </pre>
           ) : null}
           {result.tree !== undefined ? <JsonTree value={result.tree} /> : null}
-          {result.output !== undefined ? <textarea className="textarea textarea--mono" readOnly value={result.output} aria-labelledby={outputId} spellCheck={false} /> : null}
+          {result.output !== undefined ? (result.outputName?.endsWith('.tsv') && result.output.includes('\t')
+            ? <TsvTable text={result.output} labelledBy={outputId} />
+            : <textarea className="textarea textarea--mono" readOnly value={result.output} aria-labelledby={outputId} spellCheck={false} />) : null}
           {result.file ? <ContinueWith slug={slug} results={[result.file]} /> : result.output ? <ContinueWith slug={slug} results={[{ blob: new Blob([result.output], { type: 'text/plain' }), name: result.outputName ?? 'result.txt' }]} /> : null}
           {!hasResult ? <p className="panel__empty"><Icon name="sparkle" size={16} />{engine.live ? 'Fill in the numbers above. The result appears here.' : engine.input === 'none' ? 'Press Generate.' : pair ? 'Paste both texts. The differences appear here.' : 'The result appears here as you type.'}</p> : null}
         </section>

@@ -49,9 +49,17 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       const [by, bm, bd] = String(o.born).split('-').map(Number);
       const [ty, tm, td] = String(o.on).split('-').map(Number);
       if (daysBetween(String(o.born), String(o.on)) < 0) return bad('The birth date is after the other date');
-      let years = ty - by, months = tm - bm, days = td - bd;
-      if (days < 0) { months--; days += new Date(Date.UTC(ty, tm - 1, 0)).getUTCDate(); }
-      if (months < 0) { years--; months += 12; }
+      // Whole months are counted to the last monthly anniversary on or before the date (31 January plus one month
+      // is 28 or 29 February), then the days after it. Counting days first can go negative (31 Jan to 1 Mar).
+      const target = Date.UTC(ty, tm - 1, td);
+      const after = (m: number) => {
+        const y = by + Math.floor((bm - 1 + m) / 12), mo = (bm - 1 + m) % 12;
+        return Date.UTC(y, mo, Math.min(bd, new Date(Date.UTC(y, mo + 1, 0)).getUTCDate()));
+      };
+      let whole = (ty - by) * 12 + (tm - bm);
+      if (after(whole) > target) whole--;
+      const days = Math.round((target - after(whole)) / 86_400_000);
+      const years = Math.floor(whole / 12), months = whole % 12;
       const total = daysBetween(String(o.born), String(o.on));
       // Next birthday (29 February counts as 1 March in other years).
       let next = new Date(Date.UTC(ty, bm - 1, bd));
