@@ -306,7 +306,7 @@ await test('File Splitter and File Merger rebuild the exact file', async () => {
   const big = Buffer.alloc(2.5 * 1024 * 1024);
   for (let i = 0; i < big.length; i++) big[i] = (i * 31) % 251;
   await page.goto(`${BASE}/tools/file-splitter`);
-  await page.locator('.runner__panel input[type="number"]').fill('1');
+  await page.getByLabel('Part size').fill('1');
   await page.locator('[data-testid="file-input"]').setInputFiles([{ name: 'data.bin', mimeType: 'application/octet-stream', buffer: big }]);
   await page.getByRole('button', { name: /Split 1 file/ }).first().click();
   await page.locator('.result-list .lc-file').nth(2).waitFor({ timeout: 15000 });
@@ -388,9 +388,11 @@ await test('UUID Generator makes valid UUIDs and downloads them', async () => {
   assert(out.name === 'uuids.txt' && out.bytes.toString().split('\n').length === 5, out.name);
 });
 
-await test('every one of the 163 tool pages has a working tool', async () => {
+await test('every tool page has a working tool', async () => {
   const slugs = readdirSync(new URL('../../dist/tools/', import.meta.url)).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5));
-  assert(slugs.length === 163, `${slugs.length} tool pages`);
+  // The admin catalogue is generated from the registry, so it lists every tool exactly once.
+  const { TOOLS: catalog } = await import(new URL('../../api/_lib/catalog.js', import.meta.url).href);
+  assert(slugs.length === catalog.size && slugs.length >= 163, `${slugs.length} tool pages, ${catalog.size} in the catalogue`);
   const soon = [];
   for (const slug of slugs) {
     const html = await (await fetch(`${BASE}/tools/${slug}`)).text();
@@ -462,9 +464,11 @@ const pdfFile = async () => ({ name: 'report.pdf', mimeType: 'application/pdf', 
 const suiteContext = { test, assert, page, browser, base: BASE, upstash, brevo, errors, downloadNamed, uploadAndRun, download, png, png2, fixture, pngSize, makePdf, makePng, widths, ART, pdfFile };
 const only = process.env.SUITE;
 inSuite = true;
-// New tools each have their own suite file, so they can be built side by side.
-for (const name of ['image', 'pdf', 'docs', 'more', 'flow', 'admin', 'kb', 'pdfword', 'ziplock', 'redact', 'passwords']) {
-  if (only && only !== name) continue;
+// Every file in suites/ runs: the first ones in this order, then the rest (one per batch of new tools) by name.
+const FIRST = ['image', 'pdf', 'docs', 'more', 'flow', 'admin'];
+const suiteNames = [...FIRST, ...readdirSync(new URL('./suites/', import.meta.url)).filter((f) => f.endsWith('.mjs')).map((f) => f.slice(0, -4)).filter((n) => !FIRST.includes(n)).sort()];
+for (const name of suiteNames) {
+  if (only && !only.split(',').includes(name)) continue;
   const path = new URL(`./suites/${name}.mjs`, import.meta.url);
   if (existsSync(path)) await (await import(path.href)).default(suiteContext);
 }

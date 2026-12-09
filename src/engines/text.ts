@@ -33,6 +33,8 @@ export interface TextEngine {
   options: OptionSpec[];
   /** Label of the generate button (generators only). */
   action?: string;
+  /** Calculators: the result updates as the settings change, with no Generate button. */
+  live?: boolean;
   run: (input: string, o: Options, second?: string) => TextResult | Promise<TextResult>;
 }
 

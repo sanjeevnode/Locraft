@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { OptionSpec } from '@/engines';
 import { IconButton } from '@/components/ui/IconButton';
 
@@ -14,6 +14,42 @@ function SecretField({ id, spec, value, onChange }: { id: string; spec: Extract<
         <input id={id} className="textfield" type={shown ? 'text' : 'password'} spellCheck={false} autoCapitalize="off" autoCorrect="off"
           autoComplete={spec.autoComplete ?? 'off'} value={value} placeholder={spec.placeholder} onChange={(e) => onChange(e.target.value)} />
         <IconButton icon={shown ? 'eye-off' : 'eye'} label={shown ? 'Hide password' : 'Show password'} aria-controls={id} onClick={() => setShown((s) => !s)} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A number box that lets people type freely ("2.", "-", an empty box) and only passes on real numbers.
+ * Out-of-range values are pulled back into range when the box loses focus.
+ */
+function NumberField({ id, spec, value, onChange }: { id: string; spec: Extract<OptionSpec, { kind: 'number' }>; value: number; onChange: (v: number) => void }) {
+  const [text, setText] = useState(() => String(value));
+  // Follow outside changes (Use again, a reset) without fighting the person typing.
+  useEffect(() => { if (Number(text) !== value) setText(String(value)); }, [value]);
+  const clamp = (n: number) => Math.max(spec.min, Math.min(spec.max, n));
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={id}>{spec.label}</label>
+      <div className="number">
+        <input id={id} type="text" inputMode={spec.step && spec.step < 1 ? 'decimal' : spec.min < 0 ? 'text' : 'numeric'} autoComplete="off" spellCheck={false}
+          value={text}
+          onChange={(e) => {
+            const t = e.target.value.replace(',', '.');
+            setText(t);
+            const n = Number(t);
+            if (t.trim() !== '' && Number.isFinite(n) && n >= spec.min && n <= spec.max) onChange(n);
+          }}
+          onBlur={() => { const n = Number(text); const v = clamp(text.trim() === '' || !Number.isFinite(n) ? value : n); setText(String(v)); if (v !== value) onChange(v); }}
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+            e.preventDefault();
+            const step = spec.step ?? 1;
+            const v = clamp(Math.round(((Number(text) || 0) + (e.key === 'ArrowUp' ? step : -step)) / step) * step);
+            const fixed = Number(v.toFixed(10));
+            setText(String(fixed)); onChange(fixed);
+          }} />
+        {spec.suffix ? <span>{spec.suffix}</span> : null}
       </div>
     </div>
   );
@@ -44,14 +80,12 @@ export function Field({ spec, value, onChange }: { spec: OptionSpec; value: stri
       </div>
     );
   }
-  if (spec.kind === 'number') {
+  if (spec.kind === 'number') return <NumberField id={id} spec={spec} value={Number(value)} onChange={onChange} />;
+  if (spec.kind === 'date' || spec.kind === 'time') {
     return (
       <div className="field">
         <label className="field__label" htmlFor={id}>{spec.label}</label>
-        <div className="number">
-          <input id={id} type="number" inputMode={spec.step && spec.step < 1 ? 'decimal' : 'numeric'} min={spec.min} max={spec.max} step={spec.step ?? 1} value={Number(value)} onChange={(e) => onChange(Math.max(spec.min, Math.min(spec.max, Number(e.target.value) || 0)))} />
-          {spec.suffix ? <span>{spec.suffix}</span> : null}
-        </div>
+        <input id={id} className="textfield" type={spec.kind} value={String(value)} onChange={(e) => onChange(e.target.value)} />
       </div>
     );
   }

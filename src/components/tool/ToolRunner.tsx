@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Dropzone } from '@/components/ui/Dropzone';
 import { FileItem } from '@/components/ui/FileItem';
 import { Icon } from '@/components/ui/Icon';
-import { defaultOptions, engineFor, withoutSecrets, type InspectResult, type Options, type Output } from '@/engines';
+import { defaultOptions, engineFor, withoutSecrets, type Engine, type InspectResult, type Options, type Output } from '@/engines';
+import { loadFileEngine } from '@/engines/more';
+import { Loading } from '@/components/ui/PaperStack';
+import { useEngine } from './useEngine';
 import { messageFor } from '@/engines/errors';
 import { downloadBlob } from '@/lib/download';
 import { recordUse, repeatOptions } from '@/lib/history';
@@ -32,7 +35,13 @@ async function zipAndDownload(outputs: Output[], name: string) {
 
 /** Runs one tool on the user's files, entirely in this browser tab. */
 export default function ToolRunner({ slug, name }: { slug: string; name: string }) {
-  const engine = useMemo(() => engineFor(slug), [slug]);
+  const engine = useEngine(slug, engineFor, loadFileEngine);
+  if (engine === undefined) return <Loading label={`Opening ${name}`} />;
+  if (!engine) return <Alert tone="info" title="Coming soon">This tool is not ready yet.</Alert>;
+  return <FileRunner slug={slug} name={name} engine={engine} />;
+}
+
+function FileRunner({ slug, name, engine }: { slug: string; name: string; engine: Engine }) {
   const [options, setOptions] = useState<Options>(() => (engine ? defaultOptions(engine) : {}));
   const [items, setItems] = useState<Item[]>([]);
   const [running, setRunning] = useState(false);
@@ -45,7 +54,6 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
   // Opened with files from the home page or from another tool's result.
   useHandoff((files) => add(files));
 
-  if (!engine) return <Alert tone="info" title="Coming soon">This tool is not ready yet.</Alert>;
 
   const perFile = engine.mode !== 'combine';
   const minFiles = engine.mode === 'combine' ? engine.minFiles : 1;
@@ -97,7 +105,7 @@ export default function ToolRunner({ slug, name }: { slug: string; name: string 
   const totalBefore = items.reduce((s, it) => s + it.file.size, 0);
 
   async function run() {
-    if (!engine || !canRun) return;
+    if (!canRun) return;
     setRunning(true);
     setNotice(null);
     if (engine.mode === 'combine') {

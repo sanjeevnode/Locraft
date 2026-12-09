@@ -6,7 +6,7 @@ export type ToolStatus = 'available' | 'soon';
 export type TileName =
   | 'action-convert' | 'action-merge' | 'action-split' | 'action-compress' | 'action-crop' | 'action-rotate'
   | 'action-adjust' | 'action-remove-background' | 'action-protect' | 'action-sign' | 'action-scan' | 'action-extract'
-  | `category-${'image' | 'pdf' | 'document' | 'archive' | 'text' | 'developer'}`;
+  | `category-${'image' | 'pdf' | 'document' | 'archive' | 'media' | 'text' | 'developer' | 'design' | 'everyday'}`;
 
 export interface Tool {
   slug: string;
@@ -28,13 +28,16 @@ export interface CategoryInfo {
   tile: TileName;
 }
 
-export const CATEGORIES: CategoryInfo[] = [
+const ALL_CATEGORIES: CategoryInfo[] = [
   { id: 'image', slug: 'image', name: 'Image', title: 'Image tools', description: 'Convert, compress, resize and edit images in your browser.', tile: 'category-image' },
   { id: 'pdf', slug: 'pdf', name: 'PDF', title: 'PDF tools', description: 'Merge, split, convert and protect PDFs without uploading them.', tile: 'category-pdf' },
   { id: 'document', slug: 'documents', name: 'Documents', title: 'Document tools', description: 'Convert documents and spreadsheets between formats.', tile: 'category-document' },
   { id: 'archive', slug: 'archive', name: 'Archive', title: 'Archive and file tools', description: 'Create and open archives, split files and check hashes.', tile: 'category-archive' },
+  { id: 'media', slug: 'audio-video', name: 'Audio & video', title: 'Audio and video tools', description: 'Trim, convert and record audio and video in your browser.', tile: 'category-media' },
   { id: 'text', slug: 'text', name: 'Text & data', title: 'Text and data tools', description: 'Format, clean, convert and count text and data.', tile: 'category-text' },
   { id: 'dev', slug: 'developer', name: 'Developer', title: 'Developer tools', description: 'Everyday utilities for developers.', tile: 'category-developer' },
+  { id: 'design', slug: 'design', name: 'Design', title: 'Design tools', description: 'Colours, gradients, CSS and mockups, made on your device.', tile: 'category-design' },
+  { id: 'everyday', slug: 'everyday', name: 'Everyday', title: 'Everyday calculators and utilities', description: 'Calculators, converters, timers and generators for daily tasks.', tile: 'category-everyday' },
 ];
 
 // Short codes keep the data below readable. 'cat' means "use the category tile".
@@ -44,7 +47,8 @@ const TILE = {
 } as const;
 type TileCode = keyof typeof TILE | 'cat';
 const CATEGORY_TILE: Record<Category, TileName> = {
-  image: 'category-image', pdf: 'category-pdf', document: 'category-document', archive: 'category-archive', text: 'category-text', dev: 'category-developer',
+  image: 'category-image', pdf: 'category-pdf', document: 'category-document', archive: 'category-archive', media: 'category-media',
+  text: 'category-text', dev: 'category-developer', design: 'category-design', everyday: 'category-everyday',
 };
 
 /** Which interface runs each working tool. Tools not listed show a "coming soon" page. */
@@ -87,13 +91,30 @@ const TEXT_TOOLS = [
   'html-formatter', 'css-minifier', 'javascript-minifier', 'sql-formatter',
 ];
 const CUSTOM_TOOLS = ['image-cropper', 'passport-photo-maker', 'profile-picture-maker', 'image-color-picker', 'pdf-editor', 'pdf-signer', 'pdf-redactor', 'pdf-form-filler', 'image-redactor'];
-export const RUNNER: Record<string, Runner> = Object.fromEntries([
-  ...FILE_TOOLS.map((s) => [s, 'file']), ...TEXT_TOOLS.map((s) => [s, 'text']), ...CUSTOM_TOOLS.map((s) => [s, 'custom']),
-]);
-export const AVAILABLE = new Set(Object.keys(RUNNER));
-
 type Row = [name: string, description: string, formats: string, tile: TileCode];
 type Section = { category: Category; group: string; rows: Row[] };
+
+/**
+ * Tools added in batches live in their own files, src/tools/more/<batch>.ts, found automatically, so batches
+ * built side by side never edit the same lines. Each row also names its runner. The batch's engines live in
+ * src/engines/more/<batch>.ts (same file name) and load only on that batch's tool pages.
+ * formats may be '' for tools that take no file (calculators).
+ */
+export type MoreRow = [name: string, description: string, formats: string, tile: TileCode, runner: Exclude<Runner, 'inspect'>];
+export type MoreSection = { category: Category; group: string; rows: MoreRow[] };
+const MORE = import.meta.glob<{ sections: MoreSection[] }>('./more/*.ts', { eager: true });
+const MORE_SECTIONS: (MoreSection & { batch: string })[] = Object.entries(MORE)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .flatMap(([path, mod]) => mod.sections.map((s) => ({ ...s, batch: path.replace(/^.*\/|\.ts$/g, '') })));
+
+/** Which batch file holds each batch tool (its engines are in src/engines/more/<batch>.ts). */
+export const BATCH_OF: Record<string, string> = Object.fromEntries(MORE_SECTIONS.flatMap((s) => s.rows.map((r) => [slugify(r[0]), s.batch])));
+
+export const RUNNER: Record<string, Runner> = Object.fromEntries([
+  ...FILE_TOOLS.map((s) => [s, 'file']), ...TEXT_TOOLS.map((s) => [s, 'text']), ...CUSTOM_TOOLS.map((s) => [s, 'custom']),
+  ...MORE_SECTIONS.flatMap((s) => s.rows.map((r) => [slugify(r[0]), r[4]])),
+]);
+export const AVAILABLE = new Set(Object.keys(RUNNER));
 
 const SECTIONS: Section[] = [
   { category: 'image', group: 'Conversion', rows: [
@@ -293,18 +314,21 @@ export function slugify(name: string): string {
   return name.toLowerCase().replace(/&/g, 'and').replace(/[()]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-export const TOOLS: Tool[] = SECTIONS.flatMap(({ category, group, rows }) =>
-  rows.map(([name, description, formats, tile]) => {
+export const TOOLS: Tool[] = [...SECTIONS, ...MORE_SECTIONS].flatMap(({ category, group, rows }) =>
+  (rows as Row[]).map(([name, description, formats, tile]) => {
     const slug = slugify(name);
     return {
       // Short captions read better without a closing full stop.
       slug, name, category, group, description: description.replace(/\.$/, ''),
-      formats: formats.split(','),
+      formats: formats ? formats.split(',') : [],
       tile: tile === 'cat' ? CATEGORY_TILE[category] : TILE[tile],
       status: AVAILABLE.has(slug) ? 'available' : 'soon',
     } satisfies Tool;
   }),
 );
+
+/** The categories that have tools (a new category shows up once its first batch lands). */
+export const CATEGORIES: CategoryInfo[] = ALL_CATEGORIES.filter((c) => TOOLS.some((t) => t.category === c.id));
 
 export const toolBySlug = new Map(TOOLS.map((t) => [t.slug, t]));
 export const categoryById = new Map(CATEGORIES.map((c) => [c.id, c]));

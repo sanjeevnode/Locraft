@@ -86,7 +86,9 @@ body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .hero .lead { margin: var(--space-4) 0 var(--space-6); }
 /* minmax(0, …): the Recent row scrolls inside its column instead of widening it */
 @media (min-width: 1024px) { .hero { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; padding: var(--space-12) 0; } }
-.cat-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); }
+.cat-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+/* An odd last card takes the whole row, so the grid ends square. */
+.cat-cards > .cat-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .cat-card { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); color: var(--ink); text-decoration: none; transition: border-color 120ms, background-color 120ms; }
 .cat-card:hover { border-color: var(--line-strong); background: var(--surface-300); }
 .cat-card img { width: 48px; height: 48px; border-radius: var(--radius-md); flex: none; }

@@ -114,12 +114,34 @@ Other scripts:
 
 ## Adding a tool
 
-1. Add the tool's row to `SECTIONS` in `src/tools/registry.ts`, and its slug to `FILE_TOOLS`, `TEXT_TOOLS` or `CUSTOM_TOOLS`.
-2. Add its engine:
-   - **File tools:** in the matching file in `src/engines/defs/`. Choose the mode: `each` (one result per file), `combine` (many files into one, or a comparison), `expand` (one file into many results) or `inspect` (facts about each file). `prefill` can fill settings from the first file.
-   - **Text tools:** in `src/engines/text.ts` or `src/engines/defs/text-more.ts`. Set `input: 'pair'` for two texts.
-   - **Hands-on tools:** a component in `src/components/custom/`, listed in `CustomTool.tsx`.
-3. Add a test in `tests/e2e/suites/` that runs it on a real file and checks the output.
+New tools are added in **batches**. A batch is a few files with the same name, found automatically, so batches built side by side never edit the same lines. `everyday-basics` is the worked example.
+
+| File | What goes in it |
+|---|---|
+| `src/tools/more/<batch>.ts` | `export const sections: MoreSection[]`. Each row is `[name, description, formats, tile, runner]`. The name gives the slug (`Age Calculator` → `age-calculator`). Formats are badges such as `'CSV,JSON'`, or `''` for tools that take no file. Tile is an action code (`cv`, `cp`, `pr`…) or `'cat'` for the category picture. Runner is `'file'`, `'text'` or `'custom'`. |
+| `src/engines/more/<batch>.ts` | `export const FILE_ENGINES` (file tools: modes `each`, `combine`, `expand`, `inspect`) and/or `export const TEXT_ENGINES` (text tools, generators and calculators). It loads only on that batch's tool pages, so heavy libraries must be imported inside `run()`. |
+| `src/components/custom/more/<slug>.tsx` | Hands-on tools only: a default-exported component taking `{ slug, name }`, usually built on `Workbench` from `src/components/custom/shared.tsx`. |
+| `tests/e2e/suites/<batch>.mjs` | Browser tests: a default-exported `async function (t)`; every file in `suites/` runs. `SUITE=<batch> PORT=<port> node tests/e2e/run.mjs` runs just one (after `npm run build`). |
+| `tests/unit/<batch>.test.ts` | Optional unit tests for the pure maths. |
+
+Kinds of text tools:
+- **Calculators:** `input: 'none', live: true`. The result updates as people type, and there is no Generate button. Return `stats` (the headline figures), `rows` (a breakdown, each with a copy button) and, when useful, `output` (a table or schedule to copy or download).
+- **Generators:** `input: 'none'` with `action: 'Generate'`.
+- **Text in, text out:** `input: 'text'`, or `'pair'` for two texts.
+
+Option builders in `src/engines/kit.ts`:
+- `seg` and `sel` for choices, `tog` for switches, `rng` for sliders.
+- `num` for whole numbers, `dec` for decimals.
+- `txt`, `area` and `secret` for text, `col` for colours.
+- `day` (a date, default today) and `clock` (a time).
+
+Shared helpers: `src/engines/calc.ts` (`fmt`, `money`, `pct`, `daysBetween`, `longDate`) and `src/engines/passwords.ts` (`randomBelow`, an unbiased secure random number).
+
+Rules every tool follows:
+- **Everything on the device:** no requests to other sites (the CSP blocks them), no server code, and no large downloads. Locraft runs on the Vercel Hobby plan.
+- **Clear, honest copy:** plain words, sentence case, no exclamation marks, and no middle-dot-joined strings. Say plainly what a tool cannot do.
+- **One Download per result:** file names stay on one line with a middle "…".
+- **After adding a batch:** run `UPDATE_CATALOG=1 npx vitest run catalog` so the admin area and the stats accept the new slugs. Then run `npx tsc --noEmit -p .`, `npx vitest run` and the batch's e2e suite.
 
 ## Deploying to Vercel
 
