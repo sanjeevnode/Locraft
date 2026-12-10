@@ -342,6 +342,8 @@ export const toolsIn = (category: Category) => TOOLS.filter((t) => t.category ==
 /** The order groups are listed in on a category page; groups not named here follow in the order they appear. */
 const GROUP_ORDER: Partial<Record<Category, string[]>> = {
   everyday: ['Money', 'Business', 'Math', 'Random', 'Units', 'Health', 'Date and time', 'Timers', 'Codes'],
+  text: ['Text and data', 'Find and extract', 'Extract and count', 'JSON', 'CSV', 'Markdown', 'Text styles'],
+  dev: ['Developer', 'Encoding', 'Web requests', 'Network', 'Inspect', 'Git', 'Keys and secrets', 'References', 'Playgrounds'],
 };
 export function groupsIn(category: Category): string[] {
   const seen = [...new Set(toolsIn(category).map((t) => t.group))];

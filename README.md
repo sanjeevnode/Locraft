@@ -6,7 +6,7 @@ Built by [sanjeevnode](https://sanjeevnode.in) · [GitHub](https://github.com/sa
 
 ## Status
 
-**All 248 tools work**, each with its own page, and every one runs in the browser:
+**All 371 tools work**, each with its own page, and every one runs in the browser:
 
 - **Image (53):**
   - Conversions between JPG, PNG, WebP, AVIF, BMP, GIF, ICO, SVG, HEIC and TIFF.
@@ -18,7 +18,18 @@ Built by [sanjeevnode](https://sanjeevnode.in) · [GitHub](https://github.com/sa
   - Security and optimisation: compress, password lock and unlock (AES-256), signer, form filler, OCR, redactor, repair, flatten, grayscale, image and attachment extraction, page size.
 - **Documents (22):** TXT, Markdown and HTML to PDF or DOCX; DOCX to TXT, HTML and Markdown; Excel, CSV and JSON conversions; sheet merger and extractor; CSV merger and splitter; word and page counters; metadata viewer and remover.
 - **Archive and file (17):** ZIP (with password-protected ZIPs, AES-256 or ZipCrypto, made and opened), RAR, 7Z, TAR and GZIP; compress, split, merge, rename, hash, checksum, size, MIME and format detection.
-- **Text and data (24)** and **Developer (13):** case, cleaning, sorting, counting and comparison; JSON, XML, YAML, CSV; Base64, URL and HTML entities; Markdown and HTML; regex; UUIDs, passwords, JWT, URLs, hashes, timestamps, colours; HTML, CSS, JavaScript and SQL formatters; a JSON tree viewer.
+- **Text and data (81):**
+  - Text: case, cleaning, sorting, counting and comparison; line, sentence and paragraph counters with reading ease; smart quotes; fancy Unicode text back to plain; a redactor for emails, phones, cards and IBANs.
+  - Find and extract: regex tester, escape, splitter and match extractor; find and replace; emails, URLs, numbers and phone numbers; duplicate words and repeated phrases.
+  - JSON: formatter, validator, viewer, escape and unescape, flatten and unflatten, schema and TypeScript from samples, JSON to SQL and YAML, JSONPath tester, structural diff, mock data generators.
+  - CSV: delimiter, format, validate, to SQL and TSV, merge and split columns, missing values, duplicate rows, mock CSV, and hands-on analyzer, charts, cleaner, and sort and filter for large files.
+  - Markdown and text styles: table of contents, link extractor, formatter, an editor with a sanitised preview; Unicode bold, italic, cursive, bubble, small caps, strikethrough and upside-down text; a character counter for social platforms.
+- **Developer (79):**
+  - Encoding: Base32, hex, binary, octal, ASCII and code points, Unicode escapes and inspector, whitespace visualizer, ASCII table, Morse, ROT13, number bases, slugs, plus Base64, URL and HTML entities.
+  - Web requests and git: cURL generator and converter (fetch, Axios, Python, Go, PHP, Node), fetch, Axios and HTTPie code, query strings, URL cleaner, status codes, headers and git references, .gitignore, conventional commits, branch names.
+  - Network and inspect: IPv4 and IPv6 calculators, subnets, ranges to CIDR, chmod, cron, SemVer, user agents, browser info, a keyboard tester, MIME types, GitHub URLs.
+  - Keys and secrets: 2FA codes, HMAC, JWT signing and verifying, key pairs, SSH and RSA keys, AES-256 text encryption, secret keys, random strings, Nano IDs, PINs and passphrases, all made with Web Crypto.
+  - Formatters and playgrounds: HTML, CSS, JavaScript, SQL, XML and YAML; minifiers; files to Base64 and back; a hex viewer; HTML and JavaScript playgrounds in sandboxed frames.
 - **Everyday (85):**
   - Money: compound and simple interest, EMI, loans, mortgages, SIP, savings goals, inflation, CAGR, discounts, tips, bill splitting, unit price, VAT, salary, electricity and fuel costs, amounts in words.
   - Business: break-even, margin, markup, commission, freelance rate, revenue, ROI, ROAS, CPC, CPM, CTR, conversion rate and a UTM link builder.
@@ -37,7 +48,7 @@ Around the tools:
 
 How tools work:
 - **File tools handle batches:** each result downloads on its own, or all together as one ZIP. Images and text results can be previewed first.
-- **Hands-on tools** (cropper, image redactor, colour picker, PDF editor, signer, redactor, form filler, scientific calculator, timers) have their own screens.
+- **Hands-on tools** (cropper, image redactor, colour picker, PDF editor, signer, redactor, form filler, scientific calculator, timers, CSV analyzer and charts, Markdown editor, playgrounds, hex viewer, key generators, 2FA codes) have their own screens.
 - **Calculators answer as you type:** headline figures, a breakdown with a copy button on each line, and tables (such as a loan schedule) that copy or download as TSV for a spreadsheet.
 - **Honest notes:** tools that change how a file works (for example, the redactor turns redacted pages into images) say so next to the button.
 
@@ -80,7 +91,7 @@ scripts/make-og.mjs         renders public/og.png (link preview image)
 public/fonts/               self-hosted OFL fonts
 public/illustrations/       21 illustrated tiles (SVG)
 src/tools/registry.ts       the catalogue: name, category, formats, tile, and which runner shows each tool
-src/tools/more/             tools added in batches (one file per batch, found automatically); 248 tools in all
+src/tools/more/             tools added in batches (one file per batch, found automatically); 371 tools in all
 src/engines/kit.ts          engine types, accepted file types, setting builders
 src/engines/index.ts        maps each file tool to its engine (groups in src/engines/defs/)
 src/engines/more/           batch engines, loaded only on their own tool pages (helpers in src/engines/more/lib/)
