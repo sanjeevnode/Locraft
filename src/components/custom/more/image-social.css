@@ -1,0 +1,118 @@
+/* Hands-on tools of the image-social batch (Social Image Maker, OG Image Maker, Social Media Image Resizer,
+   Meme Generator, Instagram Grid Maker, Instagram Carousel Splitter). Tokens only, spacing on the 4px grid.
+   Inlined by those components, so it loads on their pages only. */
+
+.isx { display: grid; gap: var(--space-4); min-width: 0; }
+.isx__body { display: grid; gap: var(--space-4); min-width: 0; align-items: start; }
+@media (min-width: 1024px) {
+  .isx__body { grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-6); }
+  .isx__stage { position: sticky; top: calc(var(--header-height) + var(--space-4)); }
+  .isx__body--below { grid-template-rows: auto 1fr; }
+  .isx__body--below .isx__stage { position: static; grid-column: 1; grid-row: 1; }
+  .isx__body--below .isx__panel { grid-column: 2; grid-row: 1 / span 2; }
+  .isx__body--below .isx__below { grid-column: 1; grid-row: 2; }
+}
+.isx__below { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.isx__stage { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.isx__panel { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+
+.isx-start { display: grid; gap: var(--space-4); }
+.isx-below { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+
+/* The open file: its name, size and Choose another. */
+.isx-file { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
+.isx-file__doc { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.isx-file__name { font: 600 14px/20px var(--font-sans); color: var(--ink); }
+.isx-file__meta { font: 400 13px/20px var(--font-sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+/* Setting groups. */
+.isx-group { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
+.isx-group__title { margin: 0; font: 600 16px/24px var(--font-sans); color: var(--ink); }
+.isx-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); align-items: end; }
+.isx-pair > .field { min-width: 0; }
+.isx-pair .colorfield { min-width: 0; }
+.isx-pair .colorfield .textfield { min-width: 0; }
+@media (max-width: 1023px) { .isx-group { padding: var(--space-4); } }
+.isx-note { margin: 0; font: 400 13px/20px var(--font-sans); color: var(--ink-muted); }
+.isx-note b { font-weight: 600; color: var(--ink); }
+.isx-actions { display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* An optional image: its name, Change and Remove. */
+.isx-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.isx-pick__name { flex: 1 1 120px; min-width: 0; font: 500 14px/20px var(--font-sans); color: var(--ink); }
+.isx-pick__none { flex: 1 1 120px; font: 400 14px/20px var(--font-sans); color: var(--ink-muted); }
+
+/* The picture: centred on a quiet checkerboard, as large as the screen allows. */
+.isx-view { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md);
+  background-color: var(--surface-300);
+  background-image: linear-gradient(45deg, var(--surface-200) 25%, transparent 25%, transparent 75%, var(--surface-200) 75%), linear-gradient(45deg, var(--surface-200) 25%, transparent 25%, transparent 75%, var(--surface-200) 75%);
+  background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+@media (max-width: 639px) { .isx-view { padding: var(--space-2); } }
+.isx-frame { position: relative; max-width: 100%; line-height: 0; box-shadow: var(--shadow-md); }
+.isx-canvas { display: block; width: 100%; height: auto; }
+.isx-caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); margin: 0; font: 400 13px/20px var(--font-sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.isx-caption b { font-weight: 600; color: var(--ink); }
+
+/* Draggable things over the picture: meme text boxes and the focal point. */
+.isx-drag { position: absolute; inset: 0; touch-action: none; }
+.isx-drag:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
+.isx-box { position: absolute; border: 2px dashed transparent; border-radius: var(--radius-sm); cursor: grab; touch-action: none; }
+.isx-box:hover { border-color: rgba(255, 255, 255, 0.7); }
+.isx-box--on { border-color: var(--brand); }
+.isx-box:focus-visible { outline: none; border-color: var(--brand); box-shadow: 0 0 0 2px var(--surface-100), 0 0 0 4px var(--focus-ring); }
+.isx-box--drag { cursor: grabbing; }
+.isx-focal { position: absolute; width: 32px; height: 32px; margin: -16px 0 0 -16px; border: 2px solid #ffffff; border-radius: var(--radius-full); background: rgba(0, 0, 0, 0.25); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45); cursor: grab; touch-action: none; }
+.isx-focal::after { content: ""; position: absolute; inset: 12px; border-radius: var(--radius-full); background: #ffffff; }
+.isx-focal:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45), 0 0 0 5px var(--focus-ring); }
+.isx-shade { position: absolute; background: rgba(0, 0, 0, 0.45); pointer-events: none; }
+.isx-cut { position: absolute; border: 1px solid rgba(255, 255, 255, 0.85); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); pointer-events: none; }
+.isx-cut span { position: absolute; top: var(--space-1); left: var(--space-1); min-width: 24px; padding: 0 var(--space-1); border-radius: var(--radius-sm); background: rgba(0, 0, 0, 0.6); color: #ffffff; font: 600 12px/20px var(--font-sans); text-align: center; }
+
+/* Lists of choices (resizer presets) and of text boxes (meme). */
+.isx-checks { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; border: 0; min-width: 0; }
+.isx-checks legend { padding: 0; margin-bottom: var(--space-2); font: 600 14px/20px var(--font-sans); color: var(--ink); }
+.isx-platform { display: flex; flex-direction: column; gap: var(--space-1); }
+.isx-platform__name { font: 600 13px/20px var(--font-sans); color: var(--ink-muted); }
+.isx-check { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-100); cursor: pointer; }
+.isx-check:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
+.isx-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--brand); flex: none; }
+.isx-check input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.isx-check__text { display: flex; flex: 1; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-2); min-width: 0; font: 500 14px/20px var(--font-sans); color: var(--ink); }
+.isx-check__size { font: 400 13px/20px var(--font-mono); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.isx-quick { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.isx-boxes { display: flex; flex-direction: column; gap: var(--space-3); }
+.isx-boxrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-2); }
+
+/* Results: one card per output with its own Download. */
+.isx-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+@media (max-width: 479px) { .isx-results { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); } }
+.isx-result { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
+.isx-result__pic { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; padding: var(--space-2); border-radius: var(--radius-sm); background: var(--surface-300); }
+.isx-result__pic img, .isx-result__pic canvas { display: block; max-width: 100%; max-height: 100%; box-shadow: var(--shadow-sm); }
+.isx-result__name { margin: 0; font: 600 14px/20px var(--font-sans); color: var(--ink); overflow-wrap: anywhere; }
+.isx-result__meta { margin: 0; font: 400 13px/20px var(--font-sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.isx-result .lc-btn { margin-top: auto; }
+
+/* The profile preview: three columns, small gaps, like a profile page. */
+.isx-profile { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; width: 100%; max-width: 360px; margin: 0 auto; padding: 2px; border-radius: var(--radius-sm); background: var(--surface-100); }
+.isx-profile__cell { position: relative; overflow: hidden; background: var(--surface-300); }
+.isx-profile__cell canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+.isx-profile__cell--old { display: flex; align-items: center; justify-content: center; font: 500 12px/16px var(--font-sans); color: var(--ink-muted); }
+
+/* Carousel slides in a row, as people swipe through them. */
+.isx-strip { display: flex; gap: var(--space-2); overflow-x: auto; padding-bottom: var(--space-2); scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
+.isx-strip__slide { flex: 0 0 auto; width: 160px; scroll-snap-align: start; }
+.isx-strip__slide canvas { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); }
+.isx-strip__slide p { margin: var(--space-1) 0 0; font: 500 12px/16px var(--font-sans); color: var(--ink-muted); text-align: center; }
+.isx-strip:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface-100), 0 0 0 4px var(--focus-ring); border-radius: var(--radius-sm); }
+
+/* The meta tags snippet. */
+.isx-code { margin: 0; max-height: 320px; overflow: auto; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-100); color: var(--ink); font: 400 12px/20px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.isx-code:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface-100), 0 0 0 4px var(--focus-ring); }
+.isx-code-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.isx-status { min-height: 20px; margin: 0; font: 500 13px/20px var(--font-sans); color: var(--success-ink); }
+
+.isx-progress { width: 100%; height: 8px; overflow: hidden; border-radius: var(--radius-full); background: var(--surface-300); }
+.isx-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
+@media (prefers-reduced-motion: no-preference) { .isx-progress > span { transition: width 160ms ease; } }

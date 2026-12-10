@@ -6,30 +6,37 @@ Built by [sanjeevnode](https://sanjeevnode.in) · [GitHub](https://github.com/sa
 
 ## Status
 
-**All 371 tools work**, each with its own page, and every one runs in the browser:
+**All 461 tools work**, each with its own page, and every one runs in the browser:
 
-- **Image (53):**
+- **Image (87):**
   - Conversions between JPG, PNG, WebP, AVIF, BMP, GIF, ICO, SVG, HEIC and TIFF.
   - Editing: crop, redact (box, blur or pixelate), resize, compress (to any quality, or to a size limit such as 100 KB), rotate, flip, sharpen, blur, brightness, contrast, colour, auto-enhance, watermark, border, upscale, background remover and changer.
-  - Utilities: Base64 both ways, text recognition (OCR), metadata viewer and remover, dimensions, colour picker, comparison, collage, joiner, splitter, passport and profile photos, favicons, QR code reader and generator.
-- **PDF (34):**
-  - Conversions: Image, HTML to PDF; PDF to JPG, PNG, text and Word (text only).
+  - Utilities: Base64 both ways, text recognition (OCR), metadata viewer and remover, dimensions, colour picker, comparison, collage, joiner, splitter, passport and profile photos, favicons, QR code reader and generator, an image viewer and webcam photos.
+  - Effects: invert, sepia, black and white threshold, posterize, solarize, duotone, edges, emboss, film grain, vignette, halftone, pencil sketch, pixelate, colour blindness simulation, ASCII art, and a hands-on effects picker.
+  - Social media and mockups: social image and link preview makers, a resizer for every platform size, a size reference, memes, captions, Instagram grids and carousels; browser, phone, tablet and laptop mockups, macOS and Windows window frames, a screenshot beautifier and code to image.
+- **PDF (45):**
+  - Conversions: Image, HTML, Word and Excel to PDF; PDF to JPG, PNG, text, HTML and Word (text only).
+  - Viewing and layout: a viewer with search, presentation mode, N-up pages per sheet, booklets; page size, font, colour space and size inspectors.
   - Editing: editor (text, whiteout, highlight, shapes, images), merge, split, extract, remove, reorder, rotate, crop, duplicate, page numbers, watermark, header and footer, metadata, bookmarks, comparison.
   - Security and optimisation: compress, password lock and unlock (AES-256), signer, form filler, OCR, redactor, repair, flatten, grayscale, image and attachment extraction, page size.
-- **Documents (22):** TXT, Markdown and HTML to PDF or DOCX; DOCX to TXT, HTML and Markdown; Excel, CSV and JSON conversions; sheet merger and extractor; CSV merger and splitter; word and page counters; metadata viewer and remover.
-- **Archive and file (17):** ZIP (with password-protected ZIPs, AES-256 or ZipCrypto, made and opened), RAR, 7Z, TAR and GZIP; compress, split, merge, rename, hash, checksum, size, MIME and format detection.
+- **Documents (32):** TXT, Markdown and HTML to PDF or DOCX; DOCX to TXT, HTML and Markdown; Excel, CSV and JSON conversions; sheet merger and extractor; CSV merger and splitter; word and page counters; metadata viewer and remover. Business documents: invoices, quotes and estimates, proforma invoices, receipts, credit notes, purchase orders, packing slips, simple bills, expense reports and timesheet invoices, with GST and Indian number formats, saved as PDF.
+- **Archive and file (19):** duplicate file finder, folder overview; ZIP (with password-protected ZIPs, AES-256 or ZipCrypto, made and opened), RAR, 7Z, TAR and GZIP; compress, split, merge, rename, hash, checksum, size, MIME and format detection.
 - **Text and data (81):**
   - Text: case, cleaning, sorting, counting and comparison; line, sentence and paragraph counters with reading ease; smart quotes; fancy Unicode text back to plain; a redactor for emails, phones, cards and IBANs.
   - Find and extract: regex tester, escape, splitter and match extractor; find and replace; emails, URLs, numbers and phone numbers; duplicate words and repeated phrases.
   - JSON: formatter, validator, viewer, escape and unescape, flatten and unflatten, schema and TypeScript from samples, JSON to SQL and YAML, JSONPath tester, structural diff, mock data generators.
   - CSV: delimiter, format, validate, to SQL and TSV, merge and split columns, missing values, duplicate rows, mock CSV, and hands-on analyzer, charts, cleaner, and sort and filter for large files.
   - Markdown and text styles: table of contents, link extractor, formatter, an editor with a sanitised preview; Unicode bold, italic, cursive, bubble, small caps, strikethrough and upside-down text; a character counter for social platforms.
-- **Developer (79):**
+- **Developer (80):**
   - Encoding: Base32, hex, binary, octal, ASCII and code points, Unicode escapes and inspector, whitespace visualizer, ASCII table, Morse, ROT13, number bases, slugs, plus Base64, URL and HTML entities.
   - Web requests and git: cURL generator and converter (fetch, Axios, Python, Go, PHP, Node), fetch, Axios and HTTPie code, query strings, URL cleaner, status codes, headers and git references, .gitignore, conventional commits, branch names.
   - Network and inspect: IPv4 and IPv6 calculators, subnets, ranges to CIDR, chmod, cron, SemVer, user agents, browser info, a keyboard tester, MIME types, GitHub URLs.
   - Keys and secrets: 2FA codes, HMAC, JWT signing and verifying, key pairs, SSH and RSA keys, AES-256 text encryption, secret keys, random strings, Nano IDs, PINs and passphrases, all made with Web Crypto.
-  - Formatters and playgrounds: HTML, CSS, JavaScript, SQL, XML and YAML; minifiers; files to Base64 and back; a hex viewer; HTML and JavaScript playgrounds in sandboxed frames.
+  - Formatters and playgrounds: HTML, CSS (minify and format), JavaScript, SQL, XML and YAML; minifiers; files to Base64 and back; a hex viewer; HTML and JavaScript playgrounds in sandboxed frames.
+- **Design (32):**
+  - CSS generators: gradients, mesh gradients, box and text shadows, border radius, blobs, buttons, glassmorphism, neumorphism, neo-brutalism, patterns and noise, each with a live preview and the CSS to copy.
+  - Colour, sizes and type: contrast checker (WCAG), palettes in OKLCH, type and spacing scales, clamp(), px to rem, viewport units, 8pt grid, golden ratio, aspect ratio, DPI and print size.
+  - Graphics, SVG and fonts: background, pattern, noise texture and placeholder image makers; SVG viewer, inspector, optimizer and data URIs; a font preview for local font files.
 - **Everyday (85):**
   - Money: compound and simple interest, EMI, loans, mortgages, SIP, savings goals, inflation, CAGR, discounts, tips, bill splitting, unit price, VAT, salary, electricity and fuel costs, amounts in words.
   - Business: break-even, margin, markup, commission, freelance rate, revenue, ROI, ROAS, CPC, CPM, CTR, conversion rate and a UTM link builder.
@@ -48,7 +55,7 @@ Around the tools:
 
 How tools work:
 - **File tools handle batches:** each result downloads on its own, or all together as one ZIP. Images and text results can be previewed first.
-- **Hands-on tools** (cropper, image redactor, colour picker, PDF editor, signer, redactor, form filler, scientific calculator, timers, CSV analyzer and charts, Markdown editor, playgrounds, hex viewer, key generators, 2FA codes) have their own screens.
+- **Hands-on tools** (cropper, image redactor, colour picker, PDF editor, signer, redactor, form filler, scientific calculator, timers, CSV analyzer and charts, Markdown editor, playgrounds, hex viewer, key generators, 2FA codes, CSS generators, mockups, social images, business documents, PDF viewer, webcam photo) have their own screens.
 - **Calculators answer as you type:** headline figures, a breakdown with a copy button on each line, and tables (such as a loan schedule) that copy or download as TSV for a spreadsheet.
 - **Honest notes:** tools that change how a file works (for example, the redactor turns redacted pages into images) say so next to the button.
 
@@ -79,6 +86,7 @@ How tools work:
 - **WebAssembly only:** `'wasm-unsafe-eval'` lets WebAssembly decoders run (HEIC, hashing, OCR, RAR and 7Z). JavaScript `eval` stays blocked.
 - **Self-hosted helper files:** pdf.js's worker, fonts and decoders, the Tesseract OCR engine and English model (about 6 MB, loaded only when OCR is used) and the libarchive worker are copied into `public/vendor` at build time (`scripts/copy-vendor.mjs`), so even they come from Locraft's own domain.
 - **Tested:** the end-to-end tests check that no page makes a request to any other site.
+- **Camera:** allowed for Locraft's own pages only, never for other sites (`Permissions-Policy` in `vercel.json`), and used only by Webcam Photo. It starts only when the user presses a button and stops when the tool closes or the page is hidden. The microphone stays blocked.
 - **Anonymous counts only:** no third-party analytics script. The browser keeps a few counts and sends them to Locraft's own `/api/collect` in one request, usually once a visit. No file, file name, typed text, IP address, cookie or ID is ever sent or stored; only daily totals are kept (13 months). Counting stops when switched off on the Privacy page, or with Do Not Track or Global Privacy Control. The only cookie is the admin's sign-in cookie. See `src/pages/privacy.astro`.
 
 ## Project structure
@@ -91,7 +99,7 @@ scripts/make-og.mjs         renders public/og.png (link preview image)
 public/fonts/               self-hosted OFL fonts
 public/illustrations/       21 illustrated tiles (SVG)
 src/tools/registry.ts       the catalogue: name, category, formats, tile, and which runner shows each tool
-src/tools/more/             tools added in batches (one file per batch, found automatically); 371 tools in all
+src/tools/more/             tools added in batches (one file per batch, found automatically); 461 tools in all
 src/engines/kit.ts          engine types, accepted file types, setting builders
 src/engines/index.ts        maps each file tool to its engine (groups in src/engines/defs/)
 src/engines/more/           batch engines, loaded only on their own tool pages (helpers in src/engines/more/lib/)
@@ -141,7 +149,7 @@ New tools are added in **batches**. A batch is a few files with the same name, f
 |---|---|
 | `src/tools/more/<batch>.ts` | `export const sections: MoreSection[]`. Each row is `[name, description, formats, tile, runner, howTo?]`. The name gives the slug (`Age Calculator` → `age-calculator`). Formats are badges such as `'CSV,JSON'`, or `''` for tools that take no file. Tile is an action code (`cv`, `cp`, `pr`…) or `'cat'` for the category picture. Runner is `'file'`, `'text'` or `'custom'`. `howTo` is optional: three `[title, sentence]` steps for "How it works" when the usual ones for the tool's kind do not fit (timers, players). The order of groups on a category page is set in `GROUP_ORDER` in the registry. |
 | `src/engines/more/<batch>.ts` | `export const FILE_ENGINES` (file tools: modes `each`, `combine`, `expand`, `inspect`) and/or `export const TEXT_ENGINES` (text tools, generators and calculators). It loads only on that batch's tool pages, so heavy libraries must be imported inside `run()`. |
-| `src/components/custom/more/<slug>.tsx` | Hands-on tools only: a default-exported component taking `{ slug, name }`, usually built on `Workbench` from `src/components/custom/shared.tsx`. Import its CSS with `?inline` and render it in a `<style>` tag: a plain CSS import would be linked from every tool page (a unit test checks this). |
+| `src/components/custom/more/<slug>.tsx` | Hands-on tools only: a default-exported component taking `{ slug, name }`, usually built on `Workbench` from `src/components/custom/shared.tsx`. Import its CSS with `?inline` and render it in a `<style>` tag: a plain CSS import would be linked from every tool page (a unit test checks this). If it opens files and picks up files handed over from another tool (`useHandoff`), list it in `CUSTOM_ACCEPT` in `src/lib/match.ts`, so the file finder and "Continue with" offer it. |
 | `tests/e2e/suites/<batch>.mjs` | Browser tests: a default-exported `async function (t)`; every file in `suites/` runs. `SUITE=<batch> PORT=<port> node tests/e2e/run.mjs` runs just one (after `npm run build`). |
 | `tests/unit/<batch>.test.ts` | Optional unit tests for the pure maths. |
 
@@ -159,7 +167,7 @@ Option builders in `src/engines/kit.ts`:
 Shared helpers: `src/engines/calc.ts` (`fmt`, `money`, `pct`, `daysBetween`, `longDate`) and `src/engines/passwords.ts` (`randomBelow`, an unbiased secure random number).
 
 Rules every tool follows:
-- **Everything on the device:** no requests to other sites (the CSP blocks them), no server code, and no large downloads. Locraft runs on the Vercel Hobby plan.
+- **Everything on the device:** no requests to other sites (the CSP blocks them), no server code, and no large downloads. Locraft runs on the Vercel Hobby plan. The camera is allowed for Locraft's own pages only (`Permissions-Policy` in `vercel.json`) and starts only when the user presses a button; the microphone stays blocked.
 - **Clear, honest copy:** plain words, sentence case, no exclamation marks, and no middle-dot-joined strings. Say plainly what a tool cannot do.
 - **One Download per result:** file names stay on one line with a middle "…".
 - **After adding a batch:** run `UPDATE_CATALOG=1 npx vitest run catalog` so the admin area and the stats accept the new slugs. Then run `npx tsc --noEmit -p .`, `npx vitest run` and the batch's e2e suite.

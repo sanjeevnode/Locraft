@@ -21,7 +21,8 @@ export interface Minifiers {
   js?: (code: string, module: boolean) => Promise<string>;
 }
 
-export interface MinifyResult { html: string; notes: string[] }
+/** `kept` counts the scripts and styles left as written (ones that could not be read, and ones past the limit). */
+export interface MinifyResult { html: string; notes: string[]; kept: number }
 
 interface Attr { name: string; value?: string; quote: '"' | "'" | '' }
 type Tok =
@@ -44,6 +45,8 @@ const BLOCK = new Set([
   'summary', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'track', 'ul',
 ]);
 const JS_TYPE = /^(|text\/javascript|application\/javascript|text\/ecmascript|application\/ecmascript|module)$/i;
+/** At most this many scripts (and as many styles) are minified; the rest are kept as written. */
+const MAX_MINIFIED = 1000;
 const JSON_TYPE = /^(application\/(ld\+)?json|importmap|speculationrules)$/i;
 
 /** Splits HTML into tags, text and comments. Never fails: anything it cannot read is kept as text. */
@@ -142,8 +145,16 @@ function writeAttr(a: Attr, o: MinifyOptions): string {
   if (o.quotes && a.value === '') return ` ${a.name}`;
   // Unquoted values may not hold spaces, quotes, =, <, > or `.
   if (o.quotes && /^[^\s"'`=<>]+$/.test(a.value)) return ` ${a.name}=${a.value}`;
-  const q = a.quote || (a.value.includes('"') ? "'" : '"');
-  return ` ${a.name}=${q}${a.value}${q}`;
+  // The original quote, unless the value now holds it (minified CSS can swap ' for "): then the other quote,
+  // or " with &quot; when the value holds both.
+  let v = a.value;
+  let q: '"' | "'" = a.quote || (v.includes('"') && !v.includes("'") ? "'" : '"');
+  if (v.includes(q)) {
+    const other = q === '"' ? "'" : '"';
+    if (!v.includes(other)) q = other;
+    else { q = '"'; v = v.replace(/"/g, '&quot;'); }
+  }
+  return ` ${a.name}=${q}${v}${q}`;
 }
 
 /**
@@ -165,13 +176,14 @@ export async function minifyHtml(src: string, o: MinifyOptions, m: Minifiers = {
   let scriptNo = 0, styleNo = 0;
   const out: string[] = [];
   let pre = 0, inHead = false, rawOf: string | null = null, rawStart: Extract<Tok, { kind: 'start' }> | null = null;
-  // Line numbers for notes, counted forward as the scripts and styles come.
-  let seenTo = 0, seenLine = 1;
+  // Line numbers for notes, counted forward as the scripts and styles come. Each line break is looked at once,
+  // so thousands of scripts on one long line stay fast.
+  let seenLine = 1, nextBreak = src.indexOf('\n');
   const lineAt = (at: number) => {
-    for (let p = src.indexOf('\n', seenTo); p >= 0 && p < at; p = src.indexOf('\n', p + 1)) seenLine++;
-    seenTo = Math.max(seenTo, at);
+    while (nextBreak >= 0 && nextBreak < at) { seenLine++; nextBreak = src.indexOf('\n', nextBreak + 1); }
     return seenLine;
   };
+  let skipped = 0;
   const blockish = (t: Tok | undefined) => !t || ((t.kind === 'start' || t.kind === 'end') && BLOCK.has(t.lower)) || t.kind === 'raw';
 
   for (let k = 0; k < toks.length; k++) {
@@ -213,7 +225,8 @@ export async function minifyHtml(src: string, o: MinifyOptions, m: Minifiers = {
       if (rawOf === 'script' && !attrOf(start, 'src')) {
         scriptNo++;
         const type = (attrOf(start, 'type') ?? '').trim();
-        if (body.trim() && JS_TYPE.test(type) && m.js) {
+        if (body.trim() && JS_TYPE.test(type) && m.js && scriptNo > MAX_MINIFIED) skipped++;
+        else if (body.trim() && JS_TYPE.test(type) && m.js) {
           try { body = await m.js(body, type.toLowerCase() === 'module'); } catch (e) {
             const err = e as { message?: string; line?: number; col?: number };
             notes.push(`Script ${scriptNo}${line ? ` (line ${line + (err.line ? err.line - 1 : 0)})` : ''} was kept as it was: ${err.message ?? 'it could not be read'}.`);
@@ -223,7 +236,8 @@ export async function minifyHtml(src: string, o: MinifyOptions, m: Minifiers = {
         }
       } else if (rawOf === 'style') {
         styleNo++;
-        if (body.trim() && m.css) {
+        if (body.trim() && m.css && styleNo > MAX_MINIFIED) skipped++;
+        else if (body.trim() && m.css) {
           try { body = m.css(body); } catch (e) { notes.push(`Style ${styleNo}${line ? ` (line ${line})` : ''} was kept as it was: ${(e as Error).message}.`); }
         }
       } else if (rawOf === 'title' && o.collapse) {
@@ -239,5 +253,6 @@ export async function minifyHtml(src: string, o: MinifyOptions, m: Minifiers = {
     if (s.endsWith(' ') && blockish(toks[k + 1])) s = s.slice(0, -1);
     out.push(s);
   }
-  return { html: out.join(''), notes };
+  if (skipped) notes.push(`Only the first ${MAX_MINIFIED.toLocaleString('en-US')} scripts and styles were minified, to keep the page fast. ${skipped.toLocaleString('en-US')} more were kept as they were.`);
+  return { html: out.join(''), notes, kept: notes.length - (skipped ? 1 : 0) + skipped };
 }

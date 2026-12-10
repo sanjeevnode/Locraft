@@ -561,3 +561,61 @@ describe('every engine', () => {
     expect(stat(r, 'Emails')).toBe('10,005');
   }, 120_000);
 });
+
+describe('review fixes', () => {
+  it('stops a link at a closing bracket with no opening one, and stays linear on long punctuation runs', () => {
+    expect(trimUrlEnd('https://example.com/path)and')).toBe('https://example.com/path');
+    expect(trimUrlEnd('https://x.com/wiki/A_(b)).')).toBe('https://x.com/wiki/A_(b)');
+    expect(trimUrlEnd('https://q.com/?x=[1]]')).toBe('https://q.com/?x=[1]');
+    const t = performance.now();
+    const links = findLinks(`https://x.com/${')'.repeat(200_000)} https://y.com/${'.'.repeat(200_000)}`);
+    expect(performance.now() - t).toBeLessThan(500);
+    expect(values(links)).toEqual(['https://x.com/', 'https://y.com/']);
+  });
+  it('splits links glued together with a comma or semicolon, with the right positions', () => {
+    const text = 'See https://example.com/a,https://example.com/b and www.ex.com;www.ex2.com or https://q.io/z?a=1,2';
+    const links = findLinks(text);
+    expect(values(links)).toEqual(['https://example.com/a', 'https://example.com/b', 'www.ex.com', 'www.ex2.com', 'https://q.io/z?a=1,2']);
+    for (const l of links) expect(text.slice(l.start, l.end)).toBe(l.value);
+  });
+  it('does not take a missing space after a full stop for a bare domain', () => {
+    expect(values(findLinks('I like it.It is great. Hello.Me too. See google.com, GitHub.io and EXAMPLE.COM.', true)))
+      .toEqual(['google.com', 'GitHub.io', 'EXAMPLE.COM']);
+  });
+  it('reads a currency sign after the minus, and skips times with fractions of a second', () => {
+    const r = findNumbers('Refund -$5, fee $1,000, US$7, at 12:30:45.123 then 9', '.');
+    expect(r.numbers.map((x) => x.value)).toEqual([-5, 1000, 7, 9]);
+    expect(r.skipped).toBe(1);
+  });
+  it('does not join phone numbers across a sentence end', () => {
+    expect(values(findPhones('Mobile 07700 900123. 1-800-555-0199 is free. Or 555.123.4567, (415).555.0123'))).toEqual([
+      '07700 900123', '1-800-555-0199', '555.123.4567', '(415).555.0123',
+    ]);
+  });
+  it('refuses E.164 for numbers too short or too long for the chosen country', async () => {
+    const e = (s: string, c?: string) => toE164(findPhones(s)[0], c);
+    expect(e('555-0123', 'US')).toBeNull();
+    expect(e('415 555 0123 456', 'US')).toBeNull();
+    expect(e('1 415 555 0123', 'US')).toBe('+14155550123');
+    expect(e('7946 0958', 'GB')).toBeNull();
+    expect(e('020 7946 0958', 'GB')).toBe('+442079460958');
+    expect(e('030 1234567', 'DE')).toBe('+49301234567');
+    const r = await run('extract-phone-numbers', '555-0123 and 415 555 0199', { format: 'e164', country: 'US' });
+    expect(r.output).toBe('5550123\n+14155550199');
+    expect(r.message).toMatchObject({ tone: 'warning', title: '1 number could not be written in E.164' });
+    expect(r.message?.text).toContain('too short or too long for a full number in United States and Canada');
+  });
+  it('removes accents but keeps the vowel signs of other scripts', () => {
+    const r = fancyToPlain('नमस्ते café Ž̴̛a ไทย', { allMarks: true });
+    expect(r.text).toBe('नमस्ते cafe Za ไทย');
+  });
+  it('accepts patterns with escapes that Unicode mode rejects, and refuses patterns that match almost everything', async () => {
+    const ok = await run('text-redactor', 'Ref INV-1 and INV-22', { secretPattern: 'INV\\-\\d+' });
+    expect(ok.output).toBe('Ref [REDACTED] and [REDACTED]');
+    const t = performance.now();
+    const big = await run('text-redactor', 'abcdefghij '.repeat(100_000), { secretPattern: '.', mask: 'label' });
+    expect(performance.now() - t).toBeLessThan(2000);
+    expect(big.output).toBeUndefined();
+    expect(big.message).toMatchObject({ tone: 'danger', title: 'The words or pattern match too much' });
+  });
+});

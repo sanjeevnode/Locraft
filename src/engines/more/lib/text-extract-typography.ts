@@ -180,6 +180,9 @@ function plainOf(ch: string): string | null {
 
 export interface FancyResult { text: string; converted: number; marks: number; styles: string[] }
 
+/** Combining accents and decorations (U+0300 to U+036F, U+1AB0 to U+1AFF, U+1DC0 to U+1DFF, U+20D0 to U+20FF, U+FE20 to U+FE2F). */
+const ACCENT_MARKS = /[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]/g;
+
 /**
  * Styled Unicode letters back to plain ones: mathematical bold, italic, script, fraktur, double-struck,
  * sans-serif and monospace, circled and squared letters, fullwidth letters, small capitals, superscripts and
@@ -204,7 +207,9 @@ export function fancyToPlain(text: string, o: { allMarks?: boolean; everything?:
   // Emoji-style variation selectors after a converted letter (🅰️), and zero-width spaces some generators add.
   t = t.replace(/(?<=[A-Za-z0-9])️/g, () => { marks++; return ''; }).replace(/​/g, () => { marks++; return ''; });
   t = t.replace(DECORATION, () => { marks++; return ''; });
-  if (o.allMarks) t = t.normalize('NFD').replace(/\p{M}/gu, () => { marks++; return ''; }).normalize('NFC');
+  // Accents and stacked "glitch" marks only: the vowel signs of Hindi, Thai, Arabic and other scripts are
+  // marks too, and removing them would break the words.
+  if (o.allMarks) t = t.normalize('NFD').replace(ACCENT_MARKS, () => { marks++; return ''; }).normalize('NFC');
   if (o.everything) {
     const before = t;
     t = t.normalize('NFKC');

@@ -74,6 +74,25 @@ describe('loop guard', () => {
     expect(guardHtmlScripts(html)).toBe(`<p>hi</p><script>while (${GUARD}() && (a)) {}</script><script src="x.js"></script><script type="application/json">{"while": 1}</script><script type="module">for (; ${GUARD}();) {}</script>`);
   });
 
+  it('keeps real library code valid and working', async () => {
+    const { readFileSync } = await import('node:fs');
+    for (const f of ['marked/lib/marked.umd.js', 'js-yaml/dist/js-yaml.cjs.js', 'papaparse/papaparse.min.js', 'diff/dist/diff.min.js', 'fflate/umd/index.js']) {
+      const src = readFileSync(`node_modules/${f}`, 'utf8');
+      const out = guardLoops(src);
+      expect(out, f).not.toBe(src);
+      expect(out.split('\n').length, f).toBe(src.split('\n').length);
+      expect(() => new Script(out), f).not.toThrow();
+    }
+    const src = readFileSync('node_modules/marked/lib/marked.umd.js', 'utf8');
+    const parse = (code: string) => {
+      const module = { exports: {} as { marked?: { parse: (s: string) => string } } };
+      const ctx = createContext({ [GUARD]: () => true, module, exports: module.exports });
+      new Script(code).runInContext(ctx);
+      return module.exports.marked!.parse('# Hi\n\n- a\n- **b** `c`\n');
+    };
+    expect(parse(guardLoops(src))).toBe(parse(src));
+  });
+
   it('reads a large script quickly', () => {
     const code = 'function f(a) { for (let i = 0; i < a; i++) { if (i % 2) continue; } return `x${a}` }\n'.repeat(20000); // about 1.7 MB
     const t0 = performance.now();
@@ -297,6 +316,30 @@ describe('HTML minifier', () => {
     expect(broken.output).toBe('<p>a</p><script>\nlet x = ;\n</script>');
     expect(broken.message?.tone).toBe('warning');
     expect(broken.message?.text).toMatch(/Script 1 \(line 3\) was kept as it was/);
+  });
+
+  it('keeps style attributes valid when minified CSS changes their quotes', async () => {
+    // csso writes strings with double quotes, so a style="…" holding 'Open Sans' must switch to single quotes.
+    const a = await runText('html-minifier', `<p style="font-family: 'Open Sans', serif">a</p>`);
+    expect(a.output).toBe(`<p style='font-family:"Open Sans",serif'>a</p>`);
+    const b = await runText('html-minifier', `<p style='font-family: "Open Sans"'>a</p>`);
+    expect(b.output).toBe(`<p style='font-family:"Open Sans"'>a</p>`);
+    // Both quotes in one value: double quotes, with &quot; inside.
+    const c = await runText('html-minifier', `<p style="content: 'it\\'s'; font-family: 'A B'">a</p>`);
+    expect(c.output).toMatch(/^<p style="[^"]*">a<\/p>$/);
+    expect(c.output).toContain('&quot;');
+    const parsed = tokenizeHtml(c.output!).find((t) => t.kind === 'start');
+    expect(parsed && 'attrs' in parsed ? parsed.attrs.map((x) => x.name) : []).toEqual(['style']);
+  });
+
+  it('stays fast with thousands of scripts on one line, and minifies only the first 1,000', async () => {
+    const src = '<script>x</script>'.repeat(50000);
+    const t = performance.now();
+    const r = await minifyHtml(src, { collapse: true, comments: true, conditional: true, quotes: false }, { js: async (c) => `${c};` });
+    expect(performance.now() - t).toBeLessThan(3000);
+    expect(r.html.startsWith('<script>x;</script>'.repeat(1000) + '<script>x</script>')).toBe(true);
+    expect(r.kept).toBe(49000);
+    expect(r.notes).toEqual(['Only the first 1,000 scripts and styles were minified, to keep the page fast. 49,000 more were kept as they were.']);
   });
 
   it('runs the sample and handles empty and huge input', async () => {

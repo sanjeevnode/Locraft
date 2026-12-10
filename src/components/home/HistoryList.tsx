@@ -25,7 +25,7 @@ export default function HistoryList() {
       <div className="history__actions">
         <Button variant="secondary" icon="trash" disabled={!entries.length} onClick={() => { clearHistory(); setCleared('History cleared'); }}>Clear history</Button>
         <Button variant="ghost" onClick={async () => {
-          if (!confirm('Remove everything Locraft keeps in this browser: history, favourites, theme and offline copies?')) return;
+          if (!confirm('Remove everything Locraft keeps in this browser: history, favourites, theme, tool settings and offline copies?')) return;
           await clearAllData();
           setCleared('Everything Locraft kept in this browser is removed');
         }}>Clear all data on this device</Button>

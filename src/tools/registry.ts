@@ -344,6 +344,9 @@ const GROUP_ORDER: Partial<Record<Category, string[]>> = {
   everyday: ['Money', 'Business', 'Math', 'Random', 'Units', 'Health', 'Date and time', 'Timers', 'Codes'],
   text: ['Text and data', 'Find and extract', 'Extract and count', 'JSON', 'CSV', 'Markdown', 'Text styles'],
   dev: ['Developer', 'Encoding', 'Web requests', 'Network', 'Inspect', 'Git', 'Keys and secrets', 'References', 'Playgrounds'],
+  design: ['CSS generators', 'Colour', 'Graphics', 'SVG', 'Sizes and type', 'Fonts'],
+  image: ['Conversion', 'Editing', 'Effects', 'Social media', 'Mockups and frames', 'Utilities'],
+  pdf: ['View', 'Conversion', 'Editing', 'Pages', 'Inspect', 'Security and optimization'],
 };
 export function groupsIn(category: Category): string[] {
   const seen = [...new Set(toolsIn(category).map((t) => t.group))];
