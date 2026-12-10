@@ -347,7 +347,6 @@ const GROUP_ORDER: Partial<Record<Category, string[]>> = {
   design: ['CSS generators', 'Colour', 'Graphics', 'SVG', 'Sizes and type', 'Fonts'],
   image: ['Conversion', 'Editing', 'Effects', 'Social media', 'Mockups and frames', 'Utilities'],
   pdf: ['View', 'Conversion', 'Editing', 'Pages', 'Inspect', 'Security and optimization'],
-  media: ['Edit audio', 'Audio tools', 'Edit video', 'GIF and frames', 'Record'],
 };
 export function groupsIn(category: Category): string[] {
   const seen = [...new Set(toolsIn(category).map((t) => t.group))];

@@ -24,7 +24,6 @@ export function fits(accept: string, file: { name: string; type: string }): Fit 
  * from another tool. Those are not offered for a dropped file or a result, since they would open empty.
  */
 const CSV_TYPES = 'text/csv,text/tab-separated-values,.csv,.tsv';
-const AUDIO_TYPES = 'audio/*,.mp3,.wav,.ogg,.oga,.opus,.m4a,.aac,.flac';
 const accepting = (types: string, slugs: string[]) => slugs.map((slug) => [slug, types] as const);
 const CUSTOM_ACCEPT: Record<string, string> = Object.fromEntries([
   ...accepting(ACCEPT.IMAGES.types, [
@@ -38,10 +37,6 @@ const CUSTOM_ACCEPT: Record<string, string> = Object.fromEntries([
   ]),
   ...accepting(CSV_TYPES, ['csv-analyzer', 'csv-charts', 'csv-cleaner', 'csv-sort-and-filter']),
   ...accepting('text/markdown,.md,.markdown', ['markdown-editor']),
-  ...accepting(AUDIO_TYPES, [
-    'audio-trimmer', 'audio-fade-in-and-out', 'audio-volume-changer', 'audio-normalizer', 'audio-speed-changer',
-    'audio-tempo-changer', 'audio-pitch-shifter', 'remove-silence',
-  ]),
 ]);
 const TEXTLIKE = /^(text\/|application\/(json|xml|javascript|x-yaml|yaml|sql))/;
 const TEXT_EXT = /\.(txt|text|log|md|markdown|csv|tsv|json|xml|yaml|yml|html?|css|js|mjs|cjs|sql|svg)$/i;

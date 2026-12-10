@@ -6,7 +6,7 @@ Built by [sanjeevnode](https://sanjeevnode.in) · [GitHub](https://github.com/sa
 
 ## Status
 
-**All 501 tools work**, each with its own page, and every one runs in the browser:
+**All 461 tools work**, each with its own page, and every one runs in the browser:
 
 - **Image (87):**
   - Conversions between JPG, PNG, WebP, AVIF, BMP, GIF, ICO, SVG, HEIC and TIFF.
@@ -20,11 +20,6 @@ Built by [sanjeevnode](https://sanjeevnode.in) · [GitHub](https://github.com/sa
   - Editing: editor (text, whiteout, highlight, shapes, images), merge, split, extract, remove, reorder, rotate, crop, duplicate, page numbers, watermark, header and footer, metadata, bookmarks, comparison.
   - Security and optimisation: compress, password lock and unlock (AES-256), signer, form filler, OCR, redactor, repair, flatten, grayscale, image and attachment extraction, page size.
 - **Documents (32):** TXT, Markdown and HTML to PDF or DOCX; DOCX to TXT, HTML and Markdown; Excel, CSV and JSON conversions; sheet merger and extractor; CSV merger and splitter; word and page counters; metadata viewer and remover. Business documents: invoices, quotes and estimates, proforma invoices, receipts, credit notes, purchase orders, packing slips, simple bills, expense reports and timesheet invoices, with GST and Indian number formats, saved as PDF.
-- **Audio and video (40):** everything runs in the browser, with no ffmpeg download.
-  - Edit audio: trim, join, convert to WAV, fades, volume, normalise, speed, tempo (keeps pitch), pitch shift (keeps length), reverse, remove silence, stereo and mono. Results are saved as WAV.
-  - Audio tools: inspector (tags, levels, clipping), waveform viewer, spectrogram, tone, noise, DTMF and sweep generators, metronome, voice recorder and microphone test.
-  - Edit video: trim, crop, resize, rotate, speed, mute, compress and convert (WebM, or MP4 where the browser can record it), extract audio, metadata. Editing runs at playback speed, which each tool says.
-  - GIF, frames and recording: video to GIF and GIF maker (Locraft's own encoder), frame extractor, thumbnail sheet, GIF frame extractor, screen and webcam recorders, camera test.
 - **Archive and file (19):** duplicate file finder, folder overview; ZIP (with password-protected ZIPs, AES-256 or ZipCrypto, made and opened), RAR, 7Z, TAR and GZIP; compress, split, merge, rename, hash, checksum, size, MIME and format detection.
 - **Text and data (81):**
   - Text: case, cleaning, sorting, counting and comparison; line, sentence and paragraph counters with reading ease; smart quotes; fancy Unicode text back to plain; a redactor for emails, phones, cards and IBANs.
@@ -60,7 +55,7 @@ Around the tools:
 
 How tools work:
 - **File tools handle batches:** each result downloads on its own, or all together as one ZIP. Images and text results can be previewed first.
-- **Hands-on tools** (cropper, image redactor, colour picker, PDF editor, signer, redactor, form filler, scientific calculator, timers, CSV analyzer and charts, Markdown editor, playgrounds, hex viewer, key generators, 2FA codes, CSS generators, mockups, social images, business documents, PDF viewer, audio and video editors, recorders) have their own screens.
+- **Hands-on tools** (cropper, image redactor, colour picker, PDF editor, signer, redactor, form filler, scientific calculator, timers, CSV analyzer and charts, Markdown editor, playgrounds, hex viewer, key generators, 2FA codes, CSS generators, mockups, social images, business documents, PDF viewer, webcam photo) have their own screens.
 - **Calculators answer as you type:** headline figures, a breakdown with a copy button on each line, and tables (such as a loan schedule) that copy or download as TSV for a spreadsheet.
 - **Honest notes:** tools that change how a file works (for example, the redactor turns redacted pages into images) say so next to the button.
 
@@ -91,7 +86,7 @@ How tools work:
 - **WebAssembly only:** `'wasm-unsafe-eval'` lets WebAssembly decoders run (HEIC, hashing, OCR, RAR and 7Z). JavaScript `eval` stays blocked.
 - **Self-hosted helper files:** pdf.js's worker, fonts and decoders, the Tesseract OCR engine and English model (about 6 MB, loaded only when OCR is used) and the libarchive worker are copied into `public/vendor` at build time (`scripts/copy-vendor.mjs`), so even they come from Locraft's own domain.
 - **Tested:** the end-to-end tests check that no page makes a request to any other site.
-- **Camera, microphone and screen:** allowed for Locraft's own pages only, never for other sites (`Permissions-Policy` in `vercel.json`). They start only when the user presses a button, recordings stay in the tab until downloaded, and the tools stop them when closed or hidden.
+- **Camera:** allowed for Locraft's own pages only, never for other sites (`Permissions-Policy` in `vercel.json`), and used only by Webcam Photo. It starts only when the user presses a button and stops when the tool closes or the page is hidden. The microphone stays blocked.
 - **Anonymous counts only:** no third-party analytics script. The browser keeps a few counts and sends them to Locraft's own `/api/collect` in one request, usually once a visit. No file, file name, typed text, IP address, cookie or ID is ever sent or stored; only daily totals are kept (13 months). Counting stops when switched off on the Privacy page, or with Do Not Track or Global Privacy Control. The only cookie is the admin's sign-in cookie. See `src/pages/privacy.astro`.
 
 ## Project structure
@@ -104,7 +99,7 @@ scripts/make-og.mjs         renders public/og.png (link preview image)
 public/fonts/               self-hosted OFL fonts
 public/illustrations/       21 illustrated tiles (SVG)
 src/tools/registry.ts       the catalogue: name, category, formats, tile, and which runner shows each tool
-src/tools/more/             tools added in batches (one file per batch, found automatically); 501 tools in all
+src/tools/more/             tools added in batches (one file per batch, found automatically); 461 tools in all
 src/engines/kit.ts          engine types, accepted file types, setting builders
 src/engines/index.ts        maps each file tool to its engine (groups in src/engines/defs/)
 src/engines/more/           batch engines, loaded only on their own tool pages (helpers in src/engines/more/lib/)
@@ -172,7 +167,7 @@ Option builders in `src/engines/kit.ts`:
 Shared helpers: `src/engines/calc.ts` (`fmt`, `money`, `pct`, `daysBetween`, `longDate`) and `src/engines/passwords.ts` (`randomBelow`, an unbiased secure random number).
 
 Rules every tool follows:
-- **Everything on the device:** no requests to other sites (the CSP blocks them), no server code, and no large downloads. Locraft runs on the Vercel Hobby plan. The camera, microphone and screen capture are allowed for Locraft's own pages only (`Permissions-Policy` in `vercel.json`), and only start when the user presses a button.
+- **Everything on the device:** no requests to other sites (the CSP blocks them), no server code, and no large downloads. Locraft runs on the Vercel Hobby plan. The camera is allowed for Locraft's own pages only (`Permissions-Policy` in `vercel.json`) and starts only when the user presses a button; the microphone stays blocked.
 - **Clear, honest copy:** plain words, sentence case, no exclamation marks, and no middle-dot-joined strings. Say plainly what a tool cannot do.
 - **One Download per result:** file names stay on one line with a middle "…".
 - **After adding a batch:** run `UPDATE_CATALOG=1 npx vitest run catalog` so the admin area and the stats accept the new slugs. Then run `npx tsc --noEmit -p .`, `npx vitest run` and the batch's e2e suite.
