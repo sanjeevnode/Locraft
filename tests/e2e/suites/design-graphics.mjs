@@ -211,8 +211,12 @@ export default async function designGraphics(t) {
 
   await test('Noise Texture Generator saves a tileable grain PNG at the chosen size', async () => {
     await page.goto(`${base}/tools/noise-texture-generator`);
-    await page.getByLabel('Size', { exact: true }).selectOption('256');
-    await page.waitForTimeout(150);
+    // On a busy machine the island can hydrate after the first choice, so choose again until the size shows.
+    for (let k = 0; k < 10; k++) {
+      await page.getByLabel('Size', { exact: true }).selectOption('256');
+      if (await page.locator('.dg-meta b', { hasText: '256 × 256' }).waitFor({ timeout: 1500 }).then(() => true, () => false)) break;
+      await page.getByLabel('Size', { exact: true }).selectOption('512');
+    }
     const a = await download(page, () => dlButton().click());
     assert(a.name === 'noise-256x256-tileable.png', a.name);
     const s = pngSize(a.bytes);
