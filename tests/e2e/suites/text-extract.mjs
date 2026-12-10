@@ -76,6 +76,11 @@ export default async function textExtract(t) {
     await expectOutput('example.com\nmirror.org\ntest.co.uk\ndocs.example.dev');
     await toggle('Drop www. from domains').click();
     await expectOutput('example.com\nwww.mirror.org\nwww.test.co.uk\ndocs.example.dev');
+    // Links glued with a comma are two links; "it.It" is a missing space, not a domain.
+    await radio('Full links').click();
+    await input().fill('Lists: https://a.example.com/x,https://b.example.com/y (see https://c.example.com/z)and I like it.It works.');
+    await expectOutput('https://a.example.com/x\nhttps://b.example.com/y\nhttps://c.example.com/z');
+    await expectStat('Links', '3');
   });
 
   await test('Extract Numbers adds up a list in either decimal style and skips dates', async () => {
@@ -108,6 +113,11 @@ export default async function textExtract(t) {
     await field('Default country').selectOption('GB');
     await expectOutput('+14155550123\n+442079460958');
     await expectStat('Duplicates removed', '1');
+    // A US number without its area code cannot be completed, and two numbers either side of a full stop stay apart.
+    await input().fill('Call 555-0123. 415 555 0199 also works.');
+    await field('Default country').selectOption('US');
+    await expectOutput('5550123\n+14155550199');
+    await alert('1 number could not be written in E.164');
   });
 
   await test('Duplicate Word Finder and Repeated Phrase Finder show lines and tables', async () => {

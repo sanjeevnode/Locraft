@@ -124,6 +124,20 @@ export default async function textStyles(t) {
     assert(file.name === 'social-limits.tsv' && file.bytes.toString('utf8').split('\n')[1] === 'X (Twitter)\t-47\t327\t280', file.bytes.toString());
   });
 
+  await test('Social Character Counter stays quick on a long dotted paste and still finds bare domains', async () => {
+    await page.goto(`${base}/tools/social-character-counter`);
+    // A run of dotted labels once took minutes to scan for links; now the count shows within seconds.
+    await input().fill('a.'.repeat(150_000));
+    await expectStat('Characters', '300,000');
+    await input().fill('Menu at example.com/menu, mail hello@example.org #food 1️⃣');
+    await expectRow('Link', 'example.com/menu');
+    const rows = await tableRows();
+    // 8 characters before the link and 31 after it as 1 each (the email is not a link), the link as 23 and the
+    // keycap emoji as 2.
+    const x = rows.find((r) => r[0] === 'X (Twitter)');
+    assert(x?.[2] === String(8 + 23 + 31 + 2), `X row: ${x}`);
+  });
+
   await test('Markdown TOC Generator makes GitHub anchors and inserts at the marker', async () => {
     await page.goto(`${base}/tools/markdown-toc-generator`);
     await page.getByRole('button', { name: 'Try an example' }).click();

@@ -130,10 +130,14 @@ export interface Heading {
 
 /** Every heading in the document, with the anchor GitHub gives it. Front matter is skipped. */
 export function headingsOf(src: string, m: MarkedModule): Heading[] {
-  const { body } = splitFrontMatter(normalize(src));
+  return headingsIn(m.Lexer.lex(splitFrontMatter(normalize(src)).body));
+}
+
+/** The headings in tokens already lexed, so a long document is lexed once. */
+export function headingsIn(tokens: Token[]): Heading[] {
   const slugger = new Slugger();
   const out: Heading[] = [];
-  walkTokens(m.Lexer.lex(body), (t) => {
+  walkTokens(tokens, (t) => {
     if (t.type !== 'heading') return undefined;
     const h = t as Tokens.Heading;
     const plain = plainText(h.tokens).trim();
@@ -228,7 +232,7 @@ export function extractLinks(src: string, m: MarkedModule): LinkReport {
   const defs: { label: string; line: number }[] = [];
 
   // Anchors that exist: heading slugs, plus id and name attributes written in HTML.
-  const anchors = new Set(headingsOf(body, m).map((h) => h.slug));
+  const anchors = new Set(headingsIn(tokens).map((h) => h.slug));
   walkTokens(tokens, (t) => {
     if (t.type === 'html') for (const a of t.raw.matchAll(HTML_IDS)) anchors.add(a[1] ?? a[2] ?? a[3]);
   });

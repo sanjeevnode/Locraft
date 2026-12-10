@@ -238,6 +238,8 @@ function mapCodePoint(c: string, id: StyleId): string | undefined {
  * its accents first, so the letter is styled and the accents stay on it.
  */
 function mapCluster(g: string, map: (c: string) => string | undefined): string {
+  // An emoji such as 1️⃣ (a digit, U+FE0F and a keycap) stays whole: a styled digit would break it apart.
+  if (EMOJI_PART.test(g)) return g;
   const direct = [...g].map((c) => map(c) ?? c).join('');
   if (direct !== g) return direct;
   const d = g.normalize('NFD');
@@ -245,6 +247,9 @@ function mapCluster(g: string, map: (c: string) => string | undefined): string {
   const base = map(d[0]);
   return base ? base + d.slice(1) : g;
 }
+
+/** Marks that only appear in emoji: the emoji presentation selector, the keycap and skin tones. */
+const EMOJI_PART = /[\uFE0F\u20E3\u{1F3FB}-\u{1F3FF}]/u;
 
 const isBreak = (g: string) => g === '\n' || g === '\r\n' || g === '\r';
 

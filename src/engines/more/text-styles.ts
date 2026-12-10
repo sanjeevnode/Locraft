@@ -100,7 +100,7 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
   'strikethrough-text-generator': styled('strike', ['strikeShort', 'slash', 'wavy'], 'Type or paste text to cross out', 'Was 49, now 29', 'strikethrough-text.txt', {
     options: [tog('spaces', 'Strike through spaces too', true)],
   }),
-  'upside-down-text-generator': styled('upsideDown', ['flipped', 'mirrored', 'reversed'], 'Type or paste text to turn upside down', 'Hello, world!', 'upside-down-text.txt'),
+  'upside-down-text-generator': styled('upsideDown', ['flipped', 'mirrored', 'reversed'], 'Type or paste text to turn upside down', 'Is this upside down?', 'upside-down-text.txt'),
 
   'social-character-counter': () => ({
     input: 'text', placeholder: 'Type or paste a post, caption or bio',
@@ -240,7 +240,7 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
     ],
     run: async (s, o) => {
       if (!s.trim()) return {};
-      if (s.length > 2_000_000) return bad('This is too long to format here', 'The Markdown Formatter works on up to 2,000,000 characters at a time. Split the file and format each part.');
+      if (s.length > 1_000_000) return bad('This is too long to format here', 'The Markdown Formatter works on up to 1,000,000 characters at a time. Split the file and format each part.');
       const m = await import('marked');
       const opts: Partial<FormatOptions> = {
         bullet: o.bullet as FormatOptions['bullet'], em: o.em as FormatOptions['em'], strong: o.strong as FormatOptions['strong'],

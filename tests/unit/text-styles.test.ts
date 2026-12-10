@@ -471,12 +471,13 @@ describe('Markdown formatter', () => {
     expect((await run('markdown-formatter', 'x'.repeat(2_000_001))).message?.tone).toBe('danger');
   });
   it('formats a large document in reasonable time', () => {
-    const big = '## Heading\n\nSome *text* here and there.\n\n* a\n* b\n\n'.repeat(20_000);
+    // About 800,000 characters, under the engine's 1,000,000 cap.
+    const big = '## Heading\n\nSome *text* here and there.\n\n* a\n* b\n\n'.repeat(15_000);
     const t = performance.now();
     const r = fmt(big);
     expect(r.safe).toBe(true);
     expect(performance.now() - t).toBeLessThan(8000);
-  });
+  }, 20_000);
 });
 
 describe('Markdown editor helpers', () => {
@@ -552,5 +553,49 @@ describe('Markdown editor helpers', () => {
     expect(cleanAttr('p', 'style', 'color:red')).toBeNull();
     expect(ALLOWED.script).toBeUndefined();
     for (const t of ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'form']) expect(DROPPED.has(t)).toBe(true);
+  });
+});
+
+describe('review fixes: big inputs and emoji', () => {
+  it('finds links in linear time, even in a 5 MB run of dotted labels', () => {
+    const t0 = performance.now();
+    expect(findLinks('a.'.repeat(2_500_000))).toEqual([]);
+    expect(findLinks('a'.repeat(5_000_000))).toEqual([]);
+    expect(performance.now() - t0).toBeLessThan(3000);
+  });
+
+  it('still finds bare domains, paths and www links, and skips emails and glued names', () => {
+    const s = 'see example.com/path, www.x.org. hello@mail.com foo.com.au/x a.b.c.co.uk ...dots.com e.g. node.js example.community';
+    expect(findLinks(s).map((l) => l.text)).toEqual(['example.com/path', 'www.x.org', 'foo.com.au/x', 'a.b.c.co.uk']);
+    expect(findLinks('Book: https://example.com/book?ref=spring.')[0].text).toBe('https://example.com/book?ref=spring');
+    expect(findLinks('(see https://en.wikipedia.org/wiki/Foo_(bar))')[0].text).toBe('https://en.wikipedia.org/wiki/Foo_(bar)');
+  });
+
+  it('skips hashtags and mentions inside links quickly when there are thousands of both', () => {
+    const s = '#a https://x.co/b#c @d https://x.co/@e '.repeat(120_000);
+    const t0 = performance.now();
+    const links = findLinks(s);
+    expect(links).toHaveLength(240_000);
+    expect(findHashtags(s, links)).toHaveLength(120_000);
+    expect(findMentions(s, links)).toHaveLength(120_000);
+    expect(performance.now() - t0).toBeLessThan(5000);
+  });
+
+  it('leaves keycap and skin-tone emoji whole in every style', () => {
+    const s = '1️⃣ #️⃣ 👍🏽 9';
+    for (const [id] of STYLES) {
+      if (['upsideDown', 'mirrored', 'spaced', 'strike', 'slash', 'underline', 'doubleUnderline', 'overline'].includes(id)) continue;
+      const out = styleText(s, id);
+      for (const e of ['1️⃣', '#️⃣', '👍🏽']) expect(out.includes(e), `${id} ${e}`).toBe(true);
+    }
+    expect(styleText('1️⃣ 9', 'bold')).toBe('1️⃣ 𝟗');
+    expect(styleText('1️⃣ 2', 'circled')).toBe('1️⃣ ②');
+  });
+
+  it('refuses Markdown over 1,000,000 characters in the formatter, with a clear message', async () => {
+    const engine = TEXT_ENGINES['markdown-formatter']();
+    const r = await engine.run('a'.repeat(1_000_001), defaultOptions(engine));
+    expect(r.message?.tone).toBe('danger');
+    expect(r.output).toBeUndefined();
   });
 });

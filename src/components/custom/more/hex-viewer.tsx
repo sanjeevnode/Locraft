@@ -91,6 +91,7 @@ export default function HexViewer({ slug, name }: { slug: string; name: string }
   const head = useRef<HTMLDivElement>(null);
   const expected = useRef(-1);
   const abort = useRef<{ aborted: boolean } | null>(null);
+  const counted = useRef(false);
   const { ensure, byteAt, version, error } = useSlices(file);
 
   const size = file?.size ?? 0;
@@ -111,7 +112,7 @@ export default function HexViewer({ slug, name }: { slug: string; name: string }
     setFile(f); setSel(0); setMatch(null); setTopRow(0); setScrollTop(0); setSearch({ state: 'idle', text: '' }); setGotoError(''); setKind('');
     if (scroller.current) scroller.current.scrollTop = 0;
     if (!f) return;
-    recordUse(slug, 1);
+    if (!counted.current) { counted.current = true; recordUse(slug, 1); }
     f.slice(0, 4096).arrayBuffer().then(async (buf) => {
       const { detectType } = await import('@/engines/files');
       const t = detectType(new Uint8Array(buf));

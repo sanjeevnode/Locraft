@@ -99,7 +99,7 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
           output: r.html, outputName: 'minified.html',
           stats: [['Before', formatBytes(a)], ['After', formatBytes(b)], ['Saved', a ? `${Math.max(0, Math.round((1 - b / a) * 100))}%` : '0%']],
           message: r.notes.length
-            ? { tone: 'warning', title: r.notes.length === 1 ? 'One part was left as it was' : `${r.notes.length} parts were left as they were`, text: r.notes.slice(0, 5).join(' ') + (r.notes.length > 5 ? ` And ${r.notes.length - 5} more.` : '') }
+            ? { tone: 'warning', title: r.kept === 1 ? 'One part was left as it was' : `${grouped(r.kept)} parts were left as they were`, text: r.notes.slice(0, 5).join(' ') + (r.notes.length > 5 ? ` And ${r.notes.length - 5} more.` : '') }
             : undefined,
         };
       },

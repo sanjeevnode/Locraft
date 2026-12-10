@@ -196,7 +196,12 @@ export function useSandbox(slug: string) {
           break;
         }
         case 'blocked':
-          push({ level: 'warn', text: `Blocked ${m.uri || 'a request'}${m.directive ? ` (${m.directive})` : ''}. Code here cannot reach other sites.`, depth: 0, key: `b${m.uri}${m.directive}` });
+          push({
+            level: 'warn', depth: 0, key: `b${m.uri}${m.directive}`,
+            text: m.uri === 'eval'
+              ? 'Blocked eval. Running code from text (eval, new Function, setTimeout with a string) is switched off here.'
+              : `Blocked ${m.uri || 'a request'}${m.directive ? ` (${m.directive})` : ''}. Code here cannot reach other sites.`,
+          });
           break;
         case 'clear':
           queue.current = [];

@@ -57,6 +57,15 @@ Total: 20 km
 \`\`\`
 `;
 
+/** The preview renders at most this much, so a very long document cannot freeze typing. Exports use it all. */
+const PREVIEW_LIMIT = 300_000;
+/** The start of a long text, cut at a line end so a block is not split in the middle of a line. */
+const previewPart = (s: string) => {
+  if (s.length <= PREVIEW_LIMIT) return s;
+  const nl = s.lastIndexOf('\n', PREVIEW_LIMIT);
+  return s.slice(0, nl > 0 ? nl : PREVIEW_LIMIT);
+};
+
 async function copyText(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
@@ -111,7 +120,7 @@ export default function MarkdownEditor({ slug, name }: { slug: string; name: str
     const wait = text.length > 1_000_000 ? 800 : text.length > 100_000 ? 300 : 60;
     const t = setTimeout(async () => {
       const m = await load();
-      const html = text.trim() ? sanitizeHtml(m.marked.parse(text, { gfm: true, async: false }), { mode: 'preview', idPrefix: 'md-' }) : '';
+      const html = text.trim() ? sanitizeHtml(m.marked.parse(previewPart(text), { gfm: true, async: false }), { mode: 'preview', idPrefix: 'md-' }) : '';
       if (alive) setPreview(html);
     }, wait);
     return () => { alive = false; clearTimeout(t); };
@@ -290,7 +299,9 @@ export default function MarkdownEditor({ slug, name }: { slug: string; name: str
         >
           <div className="mde__head">
             <span id={`${id}-preview-title`}>Preview</span>
-            {hasImages ? <span className="mde__count">Images are not loaded</span> : null}
+            {text.length > PREVIEW_LIMIT
+              ? <span className="mde__count">Showing the first {PREVIEW_LIMIT.toLocaleString('en-US')} characters</span>
+              : hasImages ? <span className="mde__count">Images are not loaded</span> : null}
           </div>
           {preview
             ? <div ref={previewRef} className="mde__preview" tabIndex={0} onClick={onPreviewClick} dangerouslySetInnerHTML={{ __html: preview }} />

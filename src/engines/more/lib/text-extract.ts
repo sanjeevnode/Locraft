@@ -89,23 +89,30 @@ const BARE_RE = new RegExp(
   'giu',
 );
 
+const GLUED = /(?<=[,;])(?=https?:\/\/|www\d{0,3}\.)/i;
 const count = (s: string, c: string) => { let n = 0; for (let i = s.indexOf(c); i !== -1; i = s.indexOf(c, i + 1)) n++; return n; };
 
 /**
- * Removes what follows a link in a sentence but is not part of it: a full stop, comma or quote, an unmatched
- * closing bracket (so "(see https://x.com/a_(b))" keeps its own brackets), and HTML-escaped quotes or brackets.
+ * Removes what follows a link in a sentence but is not part of it: a full stop, comma or quote, a closing
+ * bracket with no opening one before it (so "(see https://x.com/a_(b))" keeps its own brackets, and
+ * "https://x.com/a)and" stops at the bracket), and HTML-escaped quotes or brackets. One pass, so it stays
+ * quick on long runs of punctuation.
  */
 export function trimUrlEnd(url: string): string {
   let u = url;
   const ent = u.search(/&(?:quot|gt|lt|apos|#0*39|#0*34|#x0*27|#x0*22);/i);
   if (ent > 0) u = u.slice(0, ent);
-  for (;;) {
-    const c = u[u.length - 1];
-    if (c !== undefined && ".,;:!?'\"*_~…".includes(c)) { u = u.slice(0, -1); continue; }
-    const open = c === ')' ? '(' : c === ']' ? '[' : '';
-    if (open && count(u, open) < count(u, c)) { u = u.slice(0, -1); continue; }
-    return u;
+  let round = 0, square = 0;
+  for (let i = 0; i < u.length; i++) {
+    const c = u[i];
+    if (c === '(') round++;
+    else if (c === '[') square++;
+    else if (c === ')') { if (!round) { u = u.slice(0, i); break; } round--; }
+    else if (c === ']') { if (!square) { u = u.slice(0, i); break; } square--; }
   }
+  let end = u.length;
+  while (end > 0 && ".,;:!?'\"*_~…".includes(u[end - 1])) end--;
+  return u.slice(0, end);
 }
 
 /** The host of a link, lower case, without user name or port ("" when it has none worth keeping). */
@@ -131,12 +138,19 @@ export interface Link extends Span { kind: 'scheme' | 'www' | 'bare'; host: stri
 export function findLinks(text: string, bare = false): Link[] {
   const out: Link[] = [];
   for (const m of text.matchAll(LINK_RE)) {
-    const raw = trimUrlEnd(m[0]);
-    const value = raw.replace(/&amp;/gi, '&');
-    const www = !/^https?:/i.test(value);
-    const host = hostOf(value);
-    if (www ? !(validHost(host, 3) && TLD.test(host.split('.').pop()!)) : !validHost(host, 1)) continue;
-    out.push({ start: m.index!, end: m.index! + raw.length, value, kind: www ? 'www' : 'scheme', host });
+    // "https://a.com/x,https://b.com/y": two links glued by a comma or semicolon.
+    let at = m.index!;
+    for (const piece of m[0].split(GLUED)) {
+      const start = at;
+      at += piece.length;
+      if (!piece) continue;
+      const raw = trimUrlEnd(piece.replace(/[,;]+$/, ''));
+      const value = raw.replace(/&amp;/gi, '&');
+      const www = !/^https?:/i.test(value);
+      const host = hostOf(value);
+      if (www ? !(validHost(host, 3) && TLD.test(host.split('.').pop()!)) : !validHost(host, 1)) continue;
+      out.push({ start, end: start + raw.length, value, kind: www ? 'www' : 'scheme', host });
+    }
   }
   if (!bare) return out;
   const spans = [...out];
@@ -145,6 +159,11 @@ export function findLinks(text: string, bare = false): Link[] {
     const start = m.index!;
     const raw = trimUrlEnd(m[0]);
     const end = start + raw.length;
+    // "I like it.It works": a sentence with a missing space, not the domain it.It. A real domain's ending is
+    // written all in small or all in capital letters.
+    const name = raw.split(/[/?#:]/)[0];
+    const tld = name.slice(name.lastIndexOf('.') + 1);
+    if (tld !== tld.toLowerCase() && (tld !== tld.toUpperCase() || name !== name.toUpperCase())) continue;
     while (j < spans.length && spans[j].end <= start) j++;
     if (j < spans.length && spans[j].start < end) continue; // inside a link found already
     out.push({ start, end, value: raw.replace(/&amp;/gi, '&'), kind: 'bare', host: hostOf(raw) });
@@ -166,14 +185,14 @@ export interface FoundNumber { start: number; end: number; text: string; value: 
 
 // One number: an optional sign, a whole part (grouped in thousands, Indian lakhs, or plain digits), an optional
 // fraction, exponent and percent sign. A sign counts only at the start of a word, so "2024-01" is not -1.
-const NUM_POINT = /(?<![\p{L}\p{N}_]|[\p{L}\p{N}_]\.)([-−+]?)((?:\d{1,3}(?:([,'   ])\d{3})(?:\3\d{3})*(?!\d|\3\d)|\d{1,2}(?:,\d{2})+,\d{3}(?!\d|,\d)|\d+)(?:\.\d+)?|\.\d+)((?:[eE][-+]?\d{1,3}(?![\p{L}\p{N}_]))?)([   ]?%)?/gu;
-const NUM_COMMA = /(?<![\p{L}\p{N}_]|[\p{L}\p{N}_]\.)([-−+]?)((?:\d{1,3}(?:([.'   ])\d{3})(?:\3\d{3})*(?!\d|\3\d)|\d+)(?:,\d+)?|,\d+)((?:[eE][-+]?\d{1,3}(?![\p{L}\p{N}_]))?)([   ]?%)?/gu;
+const NUM_POINT = /(?<![\p{L}\p{N}_]|[\p{L}\p{N}_]\.)([-−+]?)(?:[$€£¥₹](?=[\d.,]))?((?:\d{1,3}(?:([,'   ])\d{3})(?:\3\d{3})*(?!\d|\3\d)|\d{1,2}(?:,\d{2})+,\d{3}(?!\d|,\d)|\d+)(?:\.\d+)?|\.\d+)((?:[eE][-+]?\d{1,3}(?![\p{L}\p{N}_]))?)([   ]?%)?/gu;
+const NUM_COMMA = /(?<![\p{L}\p{N}_]|[\p{L}\p{N}_]\.)([-−+]?)(?:[$€£¥₹](?=[\d.,]))?((?:\d{1,3}(?:([.'   ])\d{3})(?:\3\d{3})*(?!\d|\3\d)|\d+)(?:,\d+)?|,\d+)((?:[eE][-+]?\d{1,3}(?![\p{L}\p{N}_]))?)([   ]?%)?/gu;
 // The same without thousands separators, for data such as CSV rows ("100,200,300" is three numbers).
-const NUM_POINT_PLAIN = /(?<![\p{L}\p{N}_]|[\p{L}\p{N}_]\.)([-−+]?)((?:\d+)(?:\.\d+)?|\.\d+)()((?:[eE][-+]?\d{1,3}(?![\p{L}\p{N}_]))?)([   ]?%)?/gu;
-const NUM_COMMA_PLAIN = /(?<![\p{L}\p{N}_]|[\p{L}\p{N}_]\.)([-−+]?)((?:\d+)(?:,\d+)?|,\d+)()((?:[eE][-+]?\d{1,3}(?![\p{L}\p{N}_]))?)([   ]?%)?/gu;
+const NUM_POINT_PLAIN = /(?<![\p{L}\p{N}_]|[\p{L}\p{N}_]\.)([-−+]?)(?:[$€£¥₹](?=[\d.,]))?((?:\d+)(?:\.\d+)?|\.\d+)()((?:[eE][-+]?\d{1,3}(?![\p{L}\p{N}_]))?)([   ]?%)?/gu;
+const NUM_COMMA_PLAIN = /(?<![\p{L}\p{N}_]|[\p{L}\p{N}_]\.)([-−+]?)(?:[$€£¥₹](?=[\d.,]))?((?:\d+)(?:,\d+)?|,\d+)()((?:[eE][-+]?\d{1,3}(?![\p{L}\p{N}_]))?)([   ]?%)?/gu;
 
 /** 2024-01-15, 15/01/2024, 1.5.2024, 09:30, 9:30:15 pm. */
-const DATE_TIME = /(?<![\p{L}\p{N}_.\/:-])(?:\d{4}-\d{1,2}-\d{1,2}(?:[T ]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z?)?|\d{1,2}[\/.-]\d{1,2}[\/.-](?:\d{4}|\d{2})|\d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]\.?m\b\.?)?)(?![\p{N}]|[.\/-]\d)/giu;
+const DATE_TIME = /(?<![\p{L}\p{N}_.\/:-])(?:\d{4}-\d{1,2}-\d{1,2}(?:[T ]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z?)?|\d{1,2}[\/.-]\d{1,2}[\/.-](?:\d{4}|\d{2})|\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\s?[ap]\.?m\b\.?)?)(?![\p{N}:]|[.\/-]\d)/giu;
 
 /** A number for a spreadsheet: no grouping, floating-point dust removed, with the chosen decimal mark. */
 export function plainNumber(n: number, mark: DecimalMark = '.'): string {
@@ -220,46 +239,49 @@ export function findNumbers(input: string, mark: DecimalMark, groups = true): { 
 
 // ---------- phone numbers ----------
 
-/** Dialling codes for "Default country". trunk: the national prefix dropped before the country code (0 in most places). */
-export const COUNTRIES: { id: string; name: string; dial: string; trunk: string }[] = [
-  { id: 'US', name: 'United States and Canada', dial: '1', trunk: '1' },
-  { id: 'GB', name: 'United Kingdom', dial: '44', trunk: '0' },
-  { id: 'IE', name: 'Ireland', dial: '353', trunk: '0' },
-  { id: 'IN', name: 'India', dial: '91', trunk: '0' },
-  { id: 'AU', name: 'Australia', dial: '61', trunk: '0' },
-  { id: 'NZ', name: 'New Zealand', dial: '64', trunk: '0' },
+/**
+ * Dialling codes for "Default country". trunk: the national prefix dropped before the country code (0 in most
+ * places). digits: how long a full national number is (without the trunk prefix), where that is fixed enough to check.
+ */
+export const COUNTRIES: { id: string; name: string; dial: string; trunk: string; digits?: [number, number] }[] = [
+  { id: 'US', name: 'United States and Canada', dial: '1', trunk: '1' , digits: [10, 10] },
+  { id: 'GB', name: 'United Kingdom', dial: '44', trunk: '0' , digits: [9, 10] },
+  { id: 'IE', name: 'Ireland', dial: '353', trunk: '0' , digits: [7, 9] },
+  { id: 'IN', name: 'India', dial: '91', trunk: '0' , digits: [10, 10] },
+  { id: 'AU', name: 'Australia', dial: '61', trunk: '0' , digits: [9, 9] },
+  { id: 'NZ', name: 'New Zealand', dial: '64', trunk: '0' , digits: [8, 10] },
   { id: 'DE', name: 'Germany', dial: '49', trunk: '0' },
-  { id: 'FR', name: 'France', dial: '33', trunk: '0' },
-  { id: 'ES', name: 'Spain', dial: '34', trunk: '' },
+  { id: 'FR', name: 'France', dial: '33', trunk: '0' , digits: [9, 9] },
+  { id: 'ES', name: 'Spain', dial: '34', trunk: '' , digits: [9, 9] },
   { id: 'IT', name: 'Italy', dial: '39', trunk: '' },
-  { id: 'NL', name: 'Netherlands', dial: '31', trunk: '0' },
-  { id: 'BE', name: 'Belgium', dial: '32', trunk: '0' },
-  { id: 'CH', name: 'Switzerland', dial: '41', trunk: '0' },
+  { id: 'NL', name: 'Netherlands', dial: '31', trunk: '0' , digits: [9, 9] },
+  { id: 'BE', name: 'Belgium', dial: '32', trunk: '0' , digits: [8, 9] },
+  { id: 'CH', name: 'Switzerland', dial: '41', trunk: '0' , digits: [9, 9] },
   { id: 'AT', name: 'Austria', dial: '43', trunk: '0' },
   { id: 'SE', name: 'Sweden', dial: '46', trunk: '0' },
-  { id: 'NO', name: 'Norway', dial: '47', trunk: '' },
-  { id: 'DK', name: 'Denmark', dial: '45', trunk: '' },
-  { id: 'PL', name: 'Poland', dial: '48', trunk: '' },
-  { id: 'PT', name: 'Portugal', dial: '351', trunk: '' },
-  { id: 'BR', name: 'Brazil', dial: '55', trunk: '0' },
-  { id: 'MX', name: 'Mexico', dial: '52', trunk: '' },
-  { id: 'JP', name: 'Japan', dial: '81', trunk: '0' },
+  { id: 'NO', name: 'Norway', dial: '47', trunk: '' , digits: [8, 8] },
+  { id: 'DK', name: 'Denmark', dial: '45', trunk: '' , digits: [8, 8] },
+  { id: 'PL', name: 'Poland', dial: '48', trunk: '' , digits: [9, 9] },
+  { id: 'PT', name: 'Portugal', dial: '351', trunk: '' , digits: [9, 9] },
+  { id: 'BR', name: 'Brazil', dial: '55', trunk: '0' , digits: [10, 11] },
+  { id: 'MX', name: 'Mexico', dial: '52', trunk: '' , digits: [10, 10] },
+  { id: 'JP', name: 'Japan', dial: '81', trunk: '0' , digits: [9, 10] },
   { id: 'CN', name: 'China', dial: '86', trunk: '0' },
   { id: 'KR', name: 'South Korea', dial: '82', trunk: '0' },
-  { id: 'SG', name: 'Singapore', dial: '65', trunk: '' },
+  { id: 'SG', name: 'Singapore', dial: '65', trunk: '' , digits: [8, 8] },
   { id: 'PH', name: 'Philippines', dial: '63', trunk: '0' },
   { id: 'PK', name: 'Pakistan', dial: '92', trunk: '0' },
   { id: 'NG', name: 'Nigeria', dial: '234', trunk: '0' },
-  { id: 'ZA', name: 'South Africa', dial: '27', trunk: '0' },
-  { id: 'AE', name: 'United Arab Emirates', dial: '971', trunk: '0' },
-  { id: 'RU', name: 'Russia', dial: '7', trunk: '8' },
+  { id: 'ZA', name: 'South Africa', dial: '27', trunk: '0' , digits: [9, 9] },
+  { id: 'AE', name: 'United Arab Emirates', dial: '971', trunk: '0' , digits: [8, 9] },
+  { id: 'RU', name: 'Russia', dial: '7', trunk: '8' , digits: [10, 10] },
 ];
 
 export interface Phone extends Span { digits: string; international: boolean }
 
 // A run that looks like a phone number: an optional + or (, then digits joined by single spaces, dashes, dots,
-// slashes or brackets. Each repeat ends with a digit, so nothing has to be given back at the end.
-const PHONE_RE = /(?<![\p{L}\p{N}_+\-./])(?:\+[  ]?|\(\+?)?\d(?:[  ]?[-./–]?[  ]?\(?\d|\)[  ]?[-.–]?[  ]?\d)*\)?/gu;
+// slashes or brackets. A dot or slash joins digits only with no space around it, so "900123. 1-800" is two runs. Each repeat ends with a digit, so nothing has to be given back at the end.
+const PHONE_RE = /(?<![\p{L}\p{N}_+\-./])(?:\+[  ]?|\(\+?)?\d(?:(?:[  ]?[-–]?[  ]?|[./])\(?\d|\)(?:[  ]?[-–]?[  ]?|\.)\d)*\)?/gu;
 const NOT_PHONE = [
   /^\d{4}([-./])\d{1,2}\1\d{1,2}$/, // 2024-01-15
   /^\d{1,2}([-./])\d{1,2}\1\d{2,4}$/, // 15/01/2024
@@ -308,6 +330,7 @@ export function findPhones(text: string): Phone[] {
 /**
  * The number in E.164 form (+14155550123), or null when its country is not known. Numbers written with + or 00
  * keep their own country code; others take `country`, dropping its national prefix (0, or 1 in North America).
+ * Null too when the number is too short or too long for that country, such as a US number without its area code.
  */
 export function toE164(p: Pick<Phone, 'digits' | 'international' | 'value'>, country?: string): string | null {
   if (p.international) {
@@ -319,6 +342,8 @@ export function toE164(p: Pick<Phone, 'digits' | 'international' | 'value'>, cou
   let d = p.digits;
   if (c.id === 'US') { if (d.length === 11 && d.startsWith('1')) d = d.slice(1); }
   else if (c.trunk && d.startsWith(c.trunk) && d.length > 7) d = d.slice(c.trunk.length);
+  // "555-0123" has no area code: +1 555 0123 would be a number that cannot exist.
+  if (c.digits && (d.length < c.digits[0] || d.length > c.digits[1])) return null;
   const full = c.dial + d;
   return full.length <= 15 ? `+${full}` : null;
 }

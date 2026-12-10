@@ -24,6 +24,8 @@ const danger = (title: string, text?: string): TextResult => ({ message: { tone:
 const capNote = (total: number, what: string) => (total > LIMIT ? `Showing the first ${n(LIMIT)} of ${n(total)} ${what}. Narrow the text to see the rest.` : '');
 const sentence = (...parts: string[]) => parts.filter(Boolean).join(' ');
 const ORDER = sel('order', 'Order', 'found', [['found', 'As found'], ['az', 'A to Z']]);
+/** The Text Redactor refuses words or a pattern that match more often than this. */
+const MAX_CUSTOM = 500_000;
 const byText = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 
 /** Keeps the first of each value by its key; returns the kept values and how many were dropped. */
@@ -190,8 +192,11 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       const noCountry = kept.filter((i) => !i.e164).length;
       const stats: Pair[] = [['Numbers', n(kept.length)], ['With country code', n(kept.length - noCountry)]];
       if (o.unique) stats.push(['Duplicates removed', n(dropped)]);
+      const place = COUNTRIES.find((c) => c.id === country)?.name;
       const message = o.format === 'e164' && noCountry
-        ? warn(`${plural(noCountry, 'number has', 'numbers have')} no country code`, sentence('Choose a default country to write them in E.164. Until then they are shown as digits.', capNote(kept.length, 'numbers')))
+        ? place
+          ? warn(`${plural(noCountry, 'number')} could not be written in E.164`, sentence(`${noCountry === 1 ? 'It is' : 'They are'} too short or too long for a full number in ${place}, so ${noCountry === 1 ? 'it is' : 'they are'} shown as digits. A number without its area code cannot be completed.`, capNote(kept.length, 'numbers')))
+          : warn(`${plural(noCountry, 'number has', 'numbers have')} no country code`, sentence('Choose a default country to write them in E.164. Until then they are shown as digits.', capNote(kept.length, 'numbers')))
         : info('Matched by pattern only', sentence('It cannot tell whether a number exists or who it belongs to.', capNote(kept.length, 'numbers')));
       return { stats, output: kept.slice(0, LIMIT).map((i) => i.shown).join('\n'), outputName: 'phone-numbers.txt', message };
     },
@@ -356,12 +361,23 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       if (o.phone) add('phone', findPhones(s));
       const words = String(o.secretWords ?? '').split(/[,\n]/);
       const wordsRe = wordsPattern(words, !!o.matchCase);
-      if (wordsRe) add('custom', matchSpans(s, wordsRe));
+      // A word or pattern that matches nearly every character would make the text many times longer and
+      // freeze the page. Hiding only some matches would leak the rest, so stop and say so instead.
+      const tooMany = danger('The words or pattern match too much', `They match more than ${n(MAX_CUSTOM)} times. Use longer words or a narrower pattern.`);
+      let custom = 0;
+      if (wordsRe) { const found = matchSpans(s, wordsRe, MAX_CUSTOM + 1); custom += found.length; if (custom > MAX_CUSTOM) return tooMany; add('custom', found); }
       const pattern = String(o.secretPattern ?? '');
       if (pattern) {
+        const flags = o.matchCase ? 'g' : 'gi';
         let re: RegExp;
-        try { re = new RegExp(pattern, o.matchCase ? 'gu' : 'giu'); } catch (e) { return danger('The pattern is not a valid regular expression', String((e as Error).message).replace(/^Invalid regular expression: /, '')); }
-        add('custom', matchSpans(s, re));
+        // Try Unicode mode first (\p{L} works), then plain mode, where escapes such as \- are allowed too.
+        try { re = new RegExp(pattern, `${flags}u`); } catch (e) {
+          try { re = new RegExp(pattern, flags); } catch { return danger('The pattern is not a valid regular expression', String((e as Error).message).replace(/^Invalid regular expression: /, '')); }
+        }
+        const found = matchSpans(s, re, MAX_CUSTOM + 1 - custom);
+        custom += found.length;
+        if (custom > MAX_CUSTOM) return tooMany;
+        add('custom', found);
       }
       const kept = resolveOverlaps(spans);
       const out = applyMask(s, kept, o.mask as Mask);

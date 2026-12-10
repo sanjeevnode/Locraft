@@ -112,6 +112,21 @@ export default async function devPlaygrounds(t) {
     await code('JavaScript').press('Control+Enter');
     await expectLine('SyntaxError');
     await expectLine('JavaScript line 2');
+
+    // The sandbox: no storage, no eval, no access to this page.
+    const from = errors.length;
+    await code('JavaScript').fill([
+      'try { localStorage.setItem("a", "b"); console.log("storage open") } catch (e) { console.log("storage " + e.name) }',
+      'try { eval("1 + 1"); console.log("eval open") } catch (e) { console.log("eval " + e.name) }',
+      'try { console.log("parent open", parent.document.title) } catch (e) { console.log("parent " + e.name) }',
+    ].join('\n'));
+    await page.getByRole('button', { name: 'Run', exact: true }).click();
+    await expectLine('storage SecurityError');
+    await expectLine('eval EvalError');
+    await expectLine('parent SecurityError');
+    await expectLine('Blocked eval. Running code from text');
+    assert(!(await lines()).some((l) => / open/.test(l)), 'nothing escaped the sandbox');
+    forgetBlocked(from);
   });
 
   await test('JavaScript Playground: Stop ends timers, and the guard ends endless loops', async () => {
@@ -154,6 +169,9 @@ export default async function devPlaygrounds(t) {
     assert((await page.locator('.stat dt').allTextContents()).join(',') === 'Before,After,Saved', 'size before and after');
     const file = await download(page, () => page.getByRole('button', { name: 'Download' }).click());
     assert(file.name === 'minified.html' && file.bytes.toString() === await output.inputValue(), file.name);
+    // Minified CSS in a style attribute that now holds double quotes is written with single quotes.
+    await input.fill(`<p style="font-family: 'Open Sans', serif">a</p>`);
+    await page.waitForFunction(() => document.querySelector('.text-panels textarea[readonly]')?.value === `<p style='font-family:"Open Sans",serif'>a</p>`, null, { timeout: 8000 });
     await input.fill('<p>ok</p><script>let = ;</script>');
     await page.getByText('One part was left as it was').waitFor({ timeout: 8000 });
   });
