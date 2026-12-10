@@ -1,17 +1,18 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AVAILABLE, CATEGORIES, POPULAR, RUNNER, TOOLS, slugify, toolBySlug, toolsIn } from '@/tools/registry';
+import { AVAILABLE, BATCH_OF, CATEGORIES, POPULAR, RUNNER, TOOLS, slugify, toolBySlug, toolsIn } from '@/tools/registry';
 import { ENGINES } from '@/engines';
 import { CUSTOM_TOOLS } from '@/components/custom/CustomTool';
 
 describe('tool registry', () => {
-  it('lists all 163 planned tools', () => {
-    expect(TOOLS).toHaveLength(163);
+  it('lists the 163 built-in tools, plus any added in batches', () => {
+    expect(TOOLS.length).toBeGreaterThanOrEqual(163);
   });
 
-  it('has the planned count in every category', () => {
-    const expected = { image: 53, pdf: 34, document: 22, archive: 17, text: 24, dev: 13 };
-    for (const [id, count] of Object.entries(expected)) expect(toolsIn(id as never)).toHaveLength(count);
+  it('keeps at least the built-in count in every first category, and shows only categories with tools', () => {
+    const builtIn = { image: 53, pdf: 34, document: 22, archive: 17, text: 24, dev: 13 };
+    for (const [id, count] of Object.entries(builtIn)) expect(toolsIn(id as never).length).toBeGreaterThanOrEqual(count);
+    for (const c of CATEGORIES) expect(toolsIn(c.id).length, c.id).toBeGreaterThan(0);
   });
 
   it('gives every tool a unique slug and name', () => {
@@ -30,6 +31,7 @@ describe('tool registry', () => {
 
   it('gives every file tool an engine and every hands-on tool an editor', () => {
     for (const [slug, kind] of Object.entries(RUNNER)) {
+      if (slug in BATCH_OF) continue; // checked in batches.test.ts
       if (kind === 'file') expect(ENGINES[slug], slug).toBeTypeOf('function');
       if (kind === 'custom') expect(CUSTOM_TOOLS, slug).toContain(slug);
     }
@@ -37,7 +39,7 @@ describe('tool registry', () => {
   });
 
   it('has every planned tool working', () => {
-    expect(AVAILABLE.size).toBe(163);
+    expect(AVAILABLE.size).toBe(TOOLS.length);
     expect(TOOLS.filter((t) => t.status !== 'available').map((t) => t.slug)).toEqual([]);
   });
 

@@ -55,6 +55,8 @@ const ICONS = {
   redo: [['path', { d: 'm15 14 5-5-5-5' }], ['path', { d: 'M20 9H9.5a5.5 5.5 0 0 0 0 11H13' }]],
   crop: [['path', { d: 'M6 2v14a2 2 0 0 0 2 2h14' }], ['path', { d: 'M18 22V8a2 2 0 0 0-2-2H2' }]],
   pipette: [['path', { d: 'm2 22 1-1h3l9-9' }], ['path', { d: 'M3 21v-3l9-9' }], ['path', { d: 'm15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3z' }]],
+  play: [['rect', { x: 3, y: 4, width: 18, height: 16, rx: 3 }], ['path', { d: 'M10 9v6l5-3z' }]],
+  calculator: [['rect', { x: 5, y: 3, width: 14, height: 18, rx: 2 }], ['path', { d: 'M8 7h8M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01M8.5 18.5h.01M12 18.5h.01M15.5 18.5h.01' }]],
   'zoom-in': [['circle', { cx: 11, cy: 11, r: 7 }], ['path', { d: 'm20 20-4-4M11 8v6M8 11h6' }]],
   monitor: [['rect', { x: 3, y: 4, width: 18, height: 12, rx: 2 }], ['path', { d: 'M8 20h8M12 16v4' }]],
   'zoom-out': [['circle', { cx: 11, cy: 11, r: 7 }], ['path', { d: 'm20 20-4-4M8 11h6' }]],

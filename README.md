@@ -1,12 +1,12 @@
 # Locraft
 
-**Every file tool, on your device.** Locraft is a free, local-first web app with file tools for images, PDFs, documents, archives, text and developer data. Every tool runs inside the browser, so files are never uploaded.
+**Every file tool, on your device.** Locraft is a free, local-first web app with file tools for images, PDFs, documents, archives, text and developer data, plus everyday calculators, converters and timers. Every tool runs inside the browser, so files are never uploaded.
 
 Built by [sanjeevnode](https://sanjeevnode.in) · [GitHub](https://github.com/sanjeevnode) · [LinkedIn](https://www.linkedin.com/in/sanjeevnode/)
 
 ## Status
 
-**All 163 tools work**, each with its own page, and every one runs in the browser:
+**All 248 tools work**, each with its own page, and every one runs in the browser:
 
 - **Image (53):**
   - Conversions between JPG, PNG, WebP, AVIF, BMP, GIF, ICO, SVG, HEIC and TIFF.
@@ -19,6 +19,13 @@ Built by [sanjeevnode](https://sanjeevnode.in) · [GitHub](https://github.com/sa
 - **Documents (22):** TXT, Markdown and HTML to PDF or DOCX; DOCX to TXT, HTML and Markdown; Excel, CSV and JSON conversions; sheet merger and extractor; CSV merger and splitter; word and page counters; metadata viewer and remover.
 - **Archive and file (17):** ZIP (with password-protected ZIPs, AES-256 or ZipCrypto, made and opened), RAR, 7Z, TAR and GZIP; compress, split, merge, rename, hash, checksum, size, MIME and format detection.
 - **Text and data (24)** and **Developer (13):** case, cleaning, sorting, counting and comparison; JSON, XML, YAML, CSV; Base64, URL and HTML entities; Markdown and HTML; regex; UUIDs, passwords, JWT, URLs, hashes, timestamps, colours; HTML, CSS, JavaScript and SQL formatters; a JSON tree viewer.
+- **Everyday (85):**
+  - Money: compound and simple interest, EMI, loans, mortgages, SIP, savings goals, inflation, CAGR, discounts, tips, bill splitting, unit price, VAT, salary, electricity and fuel costs, amounts in words.
+  - Business: break-even, margin, markup, commission, freelance rate, revenue, ROI, ROAS, CPC, CPM, CTR, conversion rate and a UTM link builder.
+  - Maths: a scientific calculator, percentages, fractions, averages, ratios, powers, logarithms, quadratics, primes, Roman numerals, statistics and number to words; random numbers, picks, names and colours.
+  - Units and health: unit converters, screen resolution, BMI, calories and running pace.
+  - Dates and time: age, date differences, working days, week numbers, durations, time zones, and live timers (world clock, countdown, timer, stopwatch, Pomodoro).
+  - Codes: barcodes (Code 128, Code 39, EAN-13, EAN-8, UPC-A) and Wi-Fi QR codes.
 
 Around the tools:
 - **Find tools for any file:** drop or pick a file on the home page. Locraft reads its first bytes to tell what it really is (and warns when the name says otherwise), then lists the formats it can become and the tools that open it. Picking one opens that tool with the file already added.
@@ -30,7 +37,8 @@ Around the tools:
 
 How tools work:
 - **File tools handle batches:** each result downloads on its own, or all together as one ZIP. Images and text results can be previewed first.
-- **Hands-on tools** (cropper, image redactor, colour picker, PDF editor, signer, redactor, form filler) have their own editors.
+- **Hands-on tools** (cropper, image redactor, colour picker, PDF editor, signer, redactor, form filler, scientific calculator, timers) have their own screens.
+- **Calculators answer as you type:** headline figures, a breakdown with a copy button on each line, and tables (such as a loan schedule) that copy or download as TSV for a spreadsheet.
 - **Honest notes:** tools that change how a file works (for example, the redactor turns redacted pages into images) say so next to the button.
 
 ## Stack
@@ -50,7 +58,7 @@ How tools work:
 | Archives and hashes | [fflate](https://github.com/101arrowz/fflate) (MIT), [zip.js](https://github.com/gildas-lormeau/zip.js) (BSD-3) for password-protected ZIPs, [hash-wasm](https://github.com/Daninet/hash-wasm) (MIT) |
 | Other formats | [heic-to](https://github.com/hoppergee/heic-to) / libheif (LGPL-3.0) for HEIC, [UTIF](https://github.com/photopea/UTIF.js) (MIT) for TIFF, [js-yaml](https://github.com/nodeca/js-yaml), [marked](https://marked.js.org), [turndown](https://github.com/mixmark-io/turndown) (all MIT) |
 | Images | The browser's own decoders and a canvas, so no extra downloads |
-| Design | The Locraft design system: tokens in `design/tokens.json`, self-hosted fonts, 18 illustrated tiles |
+| Design | The Locraft design system: tokens in `design/tokens.json`, self-hosted fonts, 21 illustrated tiles |
 | Hosting | Vercel Hobby (free), static |
 
 ## Privacy guarantees
@@ -70,10 +78,12 @@ scripts/build-tokens.mjs    tokens.json → src/styles/tokens.css
 scripts/copy-vendor.mjs     copies pdf.js, Tesseract and libarchive runtime files into public/vendor
 scripts/make-og.mjs         renders public/og.png (link preview image)
 public/fonts/               self-hosted OFL fonts
-public/illustrations/       18 illustrated tiles (SVG)
-src/tools/registry.ts       all 163 tools: name, category, formats, tile, and which runner shows them
+public/illustrations/       21 illustrated tiles (SVG)
+src/tools/registry.ts       the catalogue: name, category, formats, tile, and which runner shows each tool
+src/tools/more/             tools added in batches (one file per batch, found automatically); 248 tools in all
 src/engines/kit.ts          engine types, accepted file types, setting builders
 src/engines/index.ts        maps each file tool to its engine (groups in src/engines/defs/)
+src/engines/more/           batch engines, loaded only on their own tool pages (helpers in src/engines/more/lib/)
 src/engines/                processing code:
                               image, pixels (adjust, blur, sharpen, background), imagetools (layout, favicons, metadata, QR),
                               formats (HEIC/TIFF), ocr (Tesseract), pdf and pdfedit (pdf-lib), pdfjs (rendering, OCR layer,
@@ -81,7 +91,7 @@ src/engines/                processing code:
                               Office metadata), sheets (Excel, CSV), archive (RAR, 7Z), files (ZIP, TAR, hashes), text
 src/components/ui/          design system components (Button, ToolCard, Dropzone, FileItem…)
 src/components/tool/        ToolRunner (each, combine, expand, inspect), TextRunner (live, two-text compare), previews, JSON tree
-src/components/custom/      hands-on editors: CropStudio, ColorPicker, PdfStudio (+ SignaturePad), FormFiller
+src/components/custom/      hands-on editors: CropStudio, ColorPicker, PdfStudio (+ SignaturePad), FormFiller; batch ones in more/
 src/components/home/        tool browser (search, filters, favourites) and tool grids
 src/components/admin/       /admin: sign-in, insights (small SVG charts), tool switches
 src/lib/                    history, favourites, file handoff between tools, file matching, stats queue, tool switches
@@ -114,12 +124,34 @@ Other scripts:
 
 ## Adding a tool
 
-1. Add the tool's row to `SECTIONS` in `src/tools/registry.ts`, and its slug to `FILE_TOOLS`, `TEXT_TOOLS` or `CUSTOM_TOOLS`.
-2. Add its engine:
-   - **File tools:** in the matching file in `src/engines/defs/`. Choose the mode: `each` (one result per file), `combine` (many files into one, or a comparison), `expand` (one file into many results) or `inspect` (facts about each file). `prefill` can fill settings from the first file.
-   - **Text tools:** in `src/engines/text.ts` or `src/engines/defs/text-more.ts`. Set `input: 'pair'` for two texts.
-   - **Hands-on tools:** a component in `src/components/custom/`, listed in `CustomTool.tsx`.
-3. Add a test in `tests/e2e/suites/` that runs it on a real file and checks the output.
+New tools are added in **batches**. A batch is a few files with the same name, found automatically, so batches built side by side never edit the same lines. `everyday-basics` is the worked example.
+
+| File | What goes in it |
+|---|---|
+| `src/tools/more/<batch>.ts` | `export const sections: MoreSection[]`. Each row is `[name, description, formats, tile, runner, howTo?]`. The name gives the slug (`Age Calculator` → `age-calculator`). Formats are badges such as `'CSV,JSON'`, or `''` for tools that take no file. Tile is an action code (`cv`, `cp`, `pr`…) or `'cat'` for the category picture. Runner is `'file'`, `'text'` or `'custom'`. `howTo` is optional: three `[title, sentence]` steps for "How it works" when the usual ones for the tool's kind do not fit (timers, players). The order of groups on a category page is set in `GROUP_ORDER` in the registry. |
+| `src/engines/more/<batch>.ts` | `export const FILE_ENGINES` (file tools: modes `each`, `combine`, `expand`, `inspect`) and/or `export const TEXT_ENGINES` (text tools, generators and calculators). It loads only on that batch's tool pages, so heavy libraries must be imported inside `run()`. |
+| `src/components/custom/more/<slug>.tsx` | Hands-on tools only: a default-exported component taking `{ slug, name }`, usually built on `Workbench` from `src/components/custom/shared.tsx`. Import its CSS with `?inline` and render it in a `<style>` tag: a plain CSS import would be linked from every tool page (a unit test checks this). |
+| `tests/e2e/suites/<batch>.mjs` | Browser tests: a default-exported `async function (t)`; every file in `suites/` runs. `SUITE=<batch> PORT=<port> node tests/e2e/run.mjs` runs just one (after `npm run build`). |
+| `tests/unit/<batch>.test.ts` | Optional unit tests for the pure maths. |
+
+Kinds of text tools:
+- **Calculators:** `input: 'none', live: true`. The result updates as people type, and there is no Generate button. Return `stats` (the headline figures), `rows` (a breakdown, each with a copy button) and, when useful, `output` (a table or schedule to copy or download). An `output` whose `outputName` ends in `.tsv` is shown as a table, with the first line as the header.
+- **Generators:** `input: 'none'` with `action: 'Generate'`.
+- **Text in, text out:** `input: 'text'`, or `'pair'` for two texts.
+
+Option builders in `src/engines/kit.ts`:
+- `seg` and `sel` for choices, `tog` for switches, `rng` for sliders.
+- `num` for whole numbers, `dec` for decimals.
+- `txt`, `area` and `secret` for text, `col` for colours.
+- `day` (a date, default today) and `clock` (a time).
+
+Shared helpers: `src/engines/calc.ts` (`fmt`, `money`, `pct`, `daysBetween`, `longDate`) and `src/engines/passwords.ts` (`randomBelow`, an unbiased secure random number).
+
+Rules every tool follows:
+- **Everything on the device:** no requests to other sites (the CSP blocks them), no server code, and no large downloads. Locraft runs on the Vercel Hobby plan.
+- **Clear, honest copy:** plain words, sentence case, no exclamation marks, and no middle-dot-joined strings. Say plainly what a tool cannot do.
+- **One Download per result:** file names stay on one line with a middle "…".
+- **After adding a batch:** run `UPDATE_CATALOG=1 npx vitest run catalog` so the admin area and the stats accept the new slugs. Then run `npx tsc --noEmit -p .`, `npx vitest run` and the batch's e2e suite.
 
 ## Deploying to Vercel
 

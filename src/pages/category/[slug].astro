@@ -2,7 +2,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ToolGrid from '@/components/home/ToolGrid';
 import { Badge } from '@/components/ui/Badge';
-import { CATEGORIES, tileUrl, toolsIn, type CategoryInfo } from '@/tools/registry';
+import { CATEGORIES, groupsIn, tileUrl, toolsIn, type CategoryInfo } from '@/tools/registry';
 import { readyFirst } from '@/tools/search';
 
 export function getStaticPaths() {
@@ -10,7 +10,7 @@ export function getStaticPaths() {
 }
 const { category } = Astro.props as { category: CategoryInfo };
 const tools = toolsIn(category.id);
-const groups = [...new Set(tools.map((t) => t.group))];
+const groups = groupsIn(category.id);
 const ready = tools.filter((t) => t.status === 'available').length;
 ---
 <BaseLayout title={category.title} description={`${category.description} ${tools.length} free tools that run on your device.`} active="tools">

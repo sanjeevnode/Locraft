@@ -1,10 +1,13 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { defaultOptions, withoutSecrets, type Options } from '@/engines/kit';
 import { textEngineFor, type TextEngine, type TextResult } from '@/engines/text';
+import { loadTextEngine } from '@/engines/more';
+import { Loading } from '@/components/ui/PaperStack';
+import { useEngine } from './useEngine';
 import { downloadBlob } from '@/lib/download';
 import { recordUse, repeatOptions } from '@/lib/history';
 import { useHandoff } from '@/lib/handoff';
@@ -50,9 +53,37 @@ function InputPanel({ label, value, onChange, engine, sample }: { label: string;
   );
 }
 
+const TABLE_LIMIT = 500;
+// A cell that reads as a number or amount ("1,234.50", "-3%", "$12", "5:00") is right-aligned with its column.
+const NUMERIC = /^[−+-]?[$€£₹¥]?\d[\d,.:\s]*(%|[a-z]{0,3})?$/i;
+
+/** Tab-separated results (schedules, splits, tables of values) shown as a table. Copy and Download still give the TSV. */
+function TsvTable({ text, labelledBy }: { text: string; labelledBy: string }) {
+  const [head = [], ...body] = text.replace(/\n+$/, '').split('\n').map((l) => l.split('\t'));
+  const shown = body.slice(0, TABLE_LIMIT);
+  const numeric = head.map((_, c) => shown.length > 0 && shown.every((r) => !r[c] || NUMERIC.test(r[c].trim())));
+  return (
+    <>
+      <div className="result-table" role="region" aria-labelledby={labelledBy} tabIndex={0}>
+        <table>
+          <thead><tr>{head.map((h, c) => <th key={c} scope="col" className={numeric[c] ? 'num' : undefined}>{h}</th>)}</tr></thead>
+          <tbody>{shown.map((r, i) => <tr key={i}>{head.map((_, c) => <td key={c} className={numeric[c] ? 'num' : undefined}>{r[c] ?? ''}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+      {body.length > TABLE_LIMIT ? <p className="result-table__more">Showing the first {TABLE_LIMIT} of {body.length.toLocaleString('en-US')} rows. Copy or download to get them all.</p> : null}
+    </>
+  );
+}
+
 /** Text and developer tools: live input → result, entirely in this tab. */
 export default function TextRunner({ slug, name }: { slug: string; name: string }) {
-  const engine = useMemo(() => textEngineFor(slug), [slug]);
+  const engine = useEngine(slug, textEngineFor, loadTextEngine);
+  if (engine === undefined) return <Loading label={`Opening ${name}`} />;
+  if (!engine) return <Alert tone="info" title="Coming soon">This tool is not ready yet.</Alert>;
+  return <TextTool slug={slug} name={name} engine={engine} />;
+}
+
+function TextTool({ slug, name, engine }: { slug: string; name: string; engine: TextEngine }) {
   const [options, setOptions] = useState<Options>(() => (engine ? defaultOptions(engine) : {}));
   const [input, setInput] = useState('');
   const [second, setSecond] = useState('');
@@ -67,7 +98,6 @@ export default function TextRunner({ slug, name }: { slug: string; name: string 
   const outputId = useId();
 
   useEffect(() => {
-    if (!engine) return;
     const id = ++seq.current;
     const t = setTimeout(async () => {
       try {
@@ -85,7 +115,6 @@ export default function TextRunner({ slug, name }: { slug: string; name: string 
     return () => clearTimeout(t);
   }, [engine, input, second, options, nonce]);
 
-  if (!engine) return <Alert tone="info" title="Coming soon">This tool is not ready yet.</Alert>;
 
   const flash = (key: string) => { setCopied(key); setTimeout(() => setCopied((c) => (c === key ? null : c)), 1500); };
   const hasResult = result.output !== undefined || result.stats || result.rows || result.message || result.file || result.diff || result.tree !== undefined;
@@ -93,13 +122,13 @@ export default function TextRunner({ slug, name }: { slug: string; name: string 
   const [label1, label2] = engine.labels ?? ['Original', 'Changed'];
 
   return (
-    <div className={['text-runner', engine.input === 'none' ? 'text-runner--generator' : ''].join(' ')}>
+    <div className={['text-runner', engine.input === 'none' ? 'text-runner--generator' : '', engine.live ? 'text-runner--calc' : ''].join(' ')}>
       {engine.options.length > 0 && (
         <div className="text-options" aria-label={`${name} settings`}>
           {engine.options.filter((o) => !o.when || o.when(options)).map((spec) => (
             <Field key={spec.id} spec={spec} value={options[spec.id]} onChange={(v) => setOptions((o) => ({ ...o, [spec.id]: v }))} />
           ))}
-          {engine.input === 'none' && <div className="text-options__action"><Button variant="primary" icon="sparkle" onClick={() => setNonce((n) => n + 1)}>{engine.action ?? 'Generate'}</Button></div>}
+          {engine.input === 'none' && !engine.live && <div className="text-options__action"><Button variant="primary" icon="sparkle" onClick={() => setNonce((n) => n + 1)}>{engine.action ?? 'Generate'}</Button></div>}
         </div>
       )}
 
@@ -150,9 +179,11 @@ export default function TextRunner({ slug, name }: { slug: string; name: string 
             </pre>
           ) : null}
           {result.tree !== undefined ? <JsonTree value={result.tree} /> : null}
-          {result.output !== undefined ? <textarea className="textarea textarea--mono" readOnly value={result.output} aria-labelledby={outputId} spellCheck={false} /> : null}
+          {result.output !== undefined ? (result.outputName?.endsWith('.tsv') && result.output.includes('\t')
+            ? <TsvTable text={result.output} labelledBy={outputId} />
+            : <textarea className="textarea textarea--mono" readOnly value={result.output} aria-labelledby={outputId} spellCheck={false} />) : null}
           {result.file ? <ContinueWith slug={slug} results={[result.file]} /> : result.output ? <ContinueWith slug={slug} results={[{ blob: new Blob([result.output], { type: 'text/plain' }), name: result.outputName ?? 'result.txt' }]} /> : null}
-          {!hasResult ? <p className="panel__empty"><Icon name="sparkle" size={16} />{engine.input === 'none' ? 'Press Generate.' : pair ? 'Paste both texts. The differences appear here.' : 'The result appears here as you type.'}</p> : null}
+          {!hasResult ? <p className="panel__empty"><Icon name="sparkle" size={16} />{engine.live ? 'Fill in the numbers above. The result appears here.' : engine.input === 'none' ? 'Press Generate.' : pair ? 'Paste both texts. The differences appear here.' : 'The result appears here as you type.'}</p> : null}
         </section>
       </div>
       <p className="runner__note"><Icon name="shield" size={16} />Nothing you type leaves this tab</p>

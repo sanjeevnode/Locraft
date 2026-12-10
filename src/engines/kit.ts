@@ -15,6 +15,9 @@ export type OptionSpec = When & (
   | { kind: 'text'; id: string; label: string; default: string; placeholder?: string; mono?: boolean; secret?: boolean; autoComplete?: 'new-password' | 'off' }
   | { kind: 'textarea'; id: string; label: string; default: string; placeholder?: string; mono?: boolean; rows?: number }
   | { kind: 'color'; id: string; label: string; default: string }
+  /** A date (YYYY-MM-DD) or a time (HH:MM), as the browser's own picker gives it. */
+  | { kind: 'date'; id: string; label: string; default: string }
+  | { kind: 'time'; id: string; label: string; default: string }
 );
 
 export interface Output { blob: Blob; name: string }
@@ -98,6 +101,12 @@ export const sel = (id: string, label: string, def: string, c: C, when?: When['w
 export const tog = (id: string, label: string, def: boolean, when?: When['when']): OptionSpec => ({ kind: 'toggle', id, label, default: def, when });
 export const rng = (id: string, label: string, min: number, max: number, def: number, suffix = '', step = 1, when?: When['when']): OptionSpec => ({ kind: 'range', id, label, min, max, step, default: def, suffix, when });
 export const num = (id: string, label: string, min: number, max: number, def: number, suffix = '', when?: When['when']): OptionSpec => ({ kind: 'number', id, label, min, max, default: def, suffix, when });
+/** A number with a step (decimals allowed when step < 1), for calculators. */
+export const dec = (id: string, label: string, min: number, max: number, def: number, step = 0.01, suffix = '', when?: When['when']): OptionSpec => ({ kind: 'number', id, label, min, max, default: def, step, suffix, when });
+/** Today's date as YYYY-MM-DD in local time, for date defaults. */
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const day = (id: string, label: string, def = today(), when?: When['when']): OptionSpec => ({ kind: 'date', id, label, default: def, when });
+export const clock = (id: string, label: string, def = '09:00', when?: When['when']): OptionSpec => ({ kind: 'time', id, label, default: def, when });
 export const txt = (id: string, label: string, def: string, placeholder = '', when?: When['when'], mono = false): OptionSpec => ({ kind: 'text', id, label, default: def, placeholder, when, mono });
 /** A password box: hidden while typing, never saved. `new-password` when it sets a password, `off` when it opens something. */
 export const secret = (id: string, label: string, placeholder = '', autoComplete: 'new-password' | 'off' = 'off', when?: When['when']): OptionSpec => ({ kind: 'text', id, label, default: '', placeholder, secret: true, autoComplete, when });

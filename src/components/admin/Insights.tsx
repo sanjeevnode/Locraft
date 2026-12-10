@@ -15,10 +15,10 @@ const when = (t: number) => new Date(t).toLocaleString('en-GB', { day: 'numeric'
 
 function Tile({ label, value, trend, note }: { label: string; value: string; trend?: number[]; note?: string }) {
   return (
-    <div className="stat">
-      <p className="stat__label">{label}</p>
-      <p className="stat__value">{value}</p>
-      {note ? <p className="stat__note">{note}</p> : null}
+    <div className="kpi">
+      <p className="kpi__label">{label}</p>
+      <p className="kpi__value">{value}</p>
+      {note ? <p className="kpi__note">{note}</p> : null}
       {trend && trend.length > 1 ? <Sparkline values={trend} label={label} /> : null}
     </div>
   );

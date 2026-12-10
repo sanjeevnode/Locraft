@@ -1,8 +1,8 @@
 import { Badge } from './Badge';
 import { Icon, type IconName } from './Icon';
 
-export type Category = 'image' | 'pdf' | 'document' | 'archive' | 'text' | 'dev';
-const CATEGORY_ICON: Record<Category, IconName> = { image: 'image', pdf: 'pdf', document: 'document', archive: 'archive', text: 'text', dev: 'code' };
+export type Category = 'image' | 'pdf' | 'document' | 'archive' | 'media' | 'text' | 'dev' | 'design' | 'everyday';
+const CATEGORY_ICON: Record<Category, IconName> = { image: 'image', pdf: 'pdf', document: 'document', archive: 'archive', media: 'play', text: 'text', dev: 'code', design: 'pen', everyday: 'calculator' };
 
 export interface ToolCardProps {
   category: Category;

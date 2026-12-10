@@ -18,6 +18,10 @@ const TOOLS: Record<string, () => Promise<{ default: ComponentType<Props> }>> = 
   'image-redactor': () => import('./ImageRedactor'),
 };
 
+// Hands-on tools added in batches: one file each, src/components/custom/more/<slug>.tsx, found automatically.
+const MORE = import.meta.glob<{ default: ComponentType<Props> }>('./more/*.tsx');
+for (const [path, load] of Object.entries(MORE)) TOOLS[path.replace(/^.*\/|\.tsx$/g, '')] = load;
+
 const cache = new Map<string, ComponentType<Props>>();
 function load(slug: string) {
   if (!cache.has(slug)) cache.set(slug, lazy(TOOLS[slug]));
