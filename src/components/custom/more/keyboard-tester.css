@@ -1,0 +1,92 @@
+/* Keyboard Tester: the test area, recent keys and a keyboard that lights up. Tokens only, on the 4px grid. */
+.kbt { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.kbt__top { display: grid; gap: var(--space-4); align-items: start; }
+@media (min-width: 1024px) { .kbt__top { grid-template-columns: minmax(0, 1fr) 320px; } }
+
+/* The test area: one large focusable box that catches keys. */
+.kbt__area {
+  display: flex; flex-direction: column; gap: var(--space-4); min-width: 0;
+  padding: var(--space-5); border: 2px dashed var(--line-strong); border-radius: var(--radius-md);
+  background: var(--surface-200); cursor: pointer; outline: none;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.kbt__area:hover { border-color: var(--ink-muted); }
+.kbt__area--on { border-style: solid; border-color: var(--brand); background: var(--surface-100); cursor: default; }
+.kbt__area:focus-visible { box-shadow: 0 0 0 2px var(--surface-100), 0 0 0 4px var(--focus-ring); }
+.kbt__status { margin: 0; font: 600 14px/20px var(--font-sans); color: var(--ink-muted); }
+.kbt__area--on .kbt__status { color: var(--brand-ink); }
+
+.kbt__now { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); min-height: 64px; }
+.kbt__big { min-width: 0; font: 650 56px/64px var(--font-display); letter-spacing: -0.01em; color: var(--ink); overflow-wrap: anywhere; }
+.kbt__big--idle { font-size: 32px; line-height: 64px; color: var(--ink-muted); }
+.kbt__combo { font: 500 16px/24px var(--font-sans); color: var(--ink-muted); }
+
+.kbt__facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
+.kbt__facts > div { min-width: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-200); }
+.kbt__facts dt { font: 500 12px/16px var(--font-mono); color: var(--ink-muted); }
+.kbt__facts dd { margin: var(--space-1) 0 0; font: 600 16px/24px var(--font-mono); color: var(--ink); overflow-wrap: anywhere; }
+.kbt__mods { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.kbt__mod { padding: 0 var(--space-1); border-radius: var(--radius-sm); font: 500 12px/20px var(--font-sans); color: var(--ink-muted); background: var(--surface-300); }
+.kbt__mod--on { color: var(--on-brand); background: var(--brand); }
+
+/* Recent keys */
+.kbt__recent { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
+.kbt__recent-head, .kbt__board-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--control-sm); }
+.kbt__title { margin: 0; font: 600 14px/20px var(--font-sans); color: var(--ink); }
+.kbt__list { display: flex; flex-direction: column; gap: var(--space-1); max-height: 320px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+@media (min-width: 1024px) { .kbt__list { max-height: 360px; } }
+.kbt__entry { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-100); }
+.kbt__entry-key { font: 600 14px/20px var(--font-mono); color: var(--ink); overflow-wrap: anywhere; }
+.kbt__entry-meta { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); font: 450 12px/16px var(--font-mono); color: var(--ink-muted); }
+.kbt__empty { margin: 0; padding: var(--space-6) var(--space-4); border: 1px dashed var(--line-strong); border-radius: var(--radius-md); color: var(--ink-muted); font: 400 14px/20px var(--font-sans); text-align: center; }
+
+.kbt__help, .kbt__note, .kbt__others { margin: 0; color: var(--ink-muted); font: 400 14px/20px var(--font-sans); }
+.kbt__others { color: var(--ink); }
+
+/* The keyboard. Wide screens: main keys, navigation keys and number pad side by side with one key size.
+   Phones: the main keys on top, then the navigation keys and number pad sharing the next row. */
+.kbt__board-wrap { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
+.kbt__count { margin: 0; font: 500 14px/20px var(--font-sans); color: var(--ink-muted); }
+.kbt__count b { font-weight: 650; color: var(--ink); }
+.kbt__board { --kbt-key: 28px; display: grid; grid-template-columns: 3fr 4fr; gap: var(--space-4) var(--space-3); min-width: 0; }
+.kbt__block--main { grid-column: 1 / -1; }
+.kbt__block { display: grid; grid-template-rows: var(--kbt-key) var(--space-1) repeat(5, var(--kbt-key)); min-width: 0; }
+@media (min-width: 768px) {
+  .kbt__board { --kbt-key: 40px; grid-template-columns: 15fr 3fr 4fr; column-gap: var(--space-4); }
+  .kbt__block--main { grid-column: auto; }
+  .kbt__block { grid-template-rows: var(--kbt-key) var(--space-2) repeat(5, var(--kbt-key)); }
+}
+@media (min-width: 1280px) { .kbt__board { --kbt-key: 44px; } }
+
+.kbt__key {
+  display: flex; align-items: center; justify-content: center; min-width: 0; margin: 2px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-100);
+  color: var(--ink-muted); font: 500 10px/12px var(--font-sans); text-align: center; overflow: hidden;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+@media (min-width: 768px) { .kbt__key { font-size: 12px; line-height: 16px; } }
+.kbt__key--done { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); font-weight: 600; }
+.kbt__key--down { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.kbt__label { white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.kbt__label--short { display: none; }
+@media (max-width: 767px) {
+  .kbt__label--long { display: none; }
+  .kbt__label--short { display: inline; }
+  .kbt__label--glyph { font-size: 14px; }
+  .kbt__block--nav .kbt__key, .kbt__block--pad .kbt__key { font-size: 12px; }
+  /* Phone keys are narrow: a tested key keeps its weight, so "Esc" and "F12" still fit. */
+  .kbt__key--done { font-weight: 500; }
+}
+
+@media (max-width: 639px) {
+  .kbt__area { padding: var(--space-4); }
+  .kbt__big { font-size: 44px; line-height: 52px; }
+  .kbt__now { min-height: 52px; }
+  .kbt__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kbt__facts dd { font-size: 14px; line-height: 20px; }
+  .kbt__board-wrap { padding: var(--space-3); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kbt__area, .kbt__key { transition: none; }
+}

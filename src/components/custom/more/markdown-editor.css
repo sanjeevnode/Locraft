@@ -1,0 +1,103 @@
+/* Markdown Editor: toolbar, editor and preview side by side on wide screens, tabs on phones. Tokens only, 4px grid. */
+.mde { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+
+/* Toolbar and file buttons */
+.mde__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
+.mde__tools { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.mde__tool {
+  display: inline-grid; place-items: center; width: var(--control-sm); height: var(--control-sm); padding: 0;
+  border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink);
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.mde__tool:hover { background: var(--surface-300); }
+.mde__tool:active { background: var(--brand-soft); color: var(--brand-ink); }
+.mde__tool:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface-200), 0 0 0 4px var(--focus-ring); }
+.mde__files { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+
+/* Write and Preview tabs, phones only (the .seg look is shared with other segmented controls) */
+.mde__tabs { grid-template-columns: 1fr 1fr; }
+
+/* The two panes */
+.mde__panes { display: grid; gap: var(--space-3); min-width: 0; }
+.mde__pane { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-200); }
+.mde__pane--off { display: none; }
+.mde__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); min-height: 24px; color: var(--ink); font: 600 14px/20px var(--font-sans); }
+.mde__count { color: var(--ink-muted); font: 500 12px/16px var(--font-sans); font-variant-numeric: tabular-nums; }
+
+.mde__input {
+  display: block; width: 100%; height: 480px; min-height: 240px; padding: var(--space-3); resize: vertical;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-100); color: var(--ink);
+  font: 450 14px/24px var(--font-mono); tab-size: 4;
+}
+.mde__input::placeholder { color: var(--ink-muted); }
+.mde__input:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface-100), 0 0 0 4px var(--focus-ring); }
+
+/* The rendered preview */
+.mde__preview {
+  height: 480px; min-height: 240px; padding: var(--space-4); overflow: auto; overflow-wrap: anywhere;
+  border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-100); color: var(--ink);
+  font: 400 16px/24px var(--font-sans);
+}
+.mde__preview:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface-100), 0 0 0 4px var(--focus-ring); }
+.mde__preview--empty { display: flex; align-items: center; justify-content: center; gap: var(--space-2); border-style: dashed; border-color: var(--line-strong); color: var(--ink-muted); font-size: 14px; line-height: 20px; text-align: center; }
+.mde__preview > :first-child { margin-top: 0; }
+.mde__preview > :last-child { margin-bottom: 0; }
+.mde__preview h1, .mde__preview h2, .mde__preview h3, .mde__preview h4, .mde__preview h5, .mde__preview h6 { margin: var(--space-6) 0 var(--space-3); font-family: var(--font-display); font-weight: 650; letter-spacing: -0.01em; scroll-margin-top: var(--space-4); }
+.mde__preview h1 { font-size: 28px; line-height: 36px; }
+.mde__preview h2 { padding-bottom: var(--space-1); border-bottom: 1px solid var(--line); font-size: 22px; line-height: 28px; }
+.mde__preview h3 { font-size: 18px; line-height: 24px; }
+.mde__preview h4, .mde__preview h5, .mde__preview h6 { font-size: 16px; line-height: 24px; }
+.mde__preview p, .mde__preview ul, .mde__preview ol, .mde__preview blockquote, .mde__preview pre, .mde__preview table, .mde__preview dl, .mde__preview details { margin: 0 0 var(--space-3); }
+.mde__preview ul, .mde__preview ol { padding-left: var(--space-6); }
+.mde__preview li + li { margin-top: var(--space-1); }
+.mde__preview li > ul, .mde__preview li > ol { margin: var(--space-1) 0 0; }
+.mde__preview li > input[type="checkbox"] { margin: 0 var(--space-2) 0 0; vertical-align: -2px; }
+/* Task items show their box where the bullet would be. */
+.mde__preview li:has(> input[type="checkbox"]:first-child), .mde__preview li:has(> p:first-child > input[type="checkbox"]:first-child) { list-style: none; }
+.mde__preview li > input[type="checkbox"]:first-child, .mde__preview li > p:first-child > input[type="checkbox"]:first-child { margin-left: calc(-1 * var(--space-5)); }
+.mde__preview a { color: var(--brand-ink); text-decoration: underline; text-underline-offset: 2px; }
+/* A link whose address was removed as unsafe is shown as plain text. */
+.mde__preview a:not([href]) { color: inherit; text-decoration: none; }
+.mde__preview a:focus-visible { outline: none; border-radius: 2px; box-shadow: 0 0 0 2px var(--focus-ring); }
+.mde__preview code { padding: 0 var(--space-1); border-radius: 4px; background: var(--surface-300); font: 450 14px/20px var(--font-mono); }
+.mde__preview pre { padding: var(--space-3); overflow: auto; border-radius: var(--radius-sm); background: var(--surface-300); }
+.mde__preview pre code { padding: 0; background: transparent; }
+.mde__preview blockquote { padding-left: var(--space-3); border-left: 4px solid var(--line-strong); color: var(--ink-muted); }
+.mde__preview hr { height: 0; margin: var(--space-6) 0; border: 0; border-top: 1px solid var(--line-strong); }
+.mde__preview table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+.mde__preview th, .mde__preview td { padding: var(--space-1) var(--space-3); border: 1px solid var(--line); }
+.mde__preview th { background: var(--surface-200); font-weight: 600; }
+.mde__preview th[align="center"], .mde__preview td[align="center"] { text-align: center; }
+.mde__preview th[align="right"], .mde__preview td[align="right"] { text-align: right; }
+.mde__preview kbd { padding: 0 var(--space-1); border: 1px solid var(--line-strong); border-radius: 4px; font: 500 12px/20px var(--font-mono); }
+.mde__preview mark { background: var(--accent-soft); color: var(--ink); }
+/* Images are never fetched: each shows as a labelled box with its description. */
+.mde__img { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; padding: 0 var(--space-2); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--ink-muted); font: 400 14px/28px var(--font-sans); vertical-align: middle; }
+.mde__img-tag { color: var(--ink); font-weight: 600; }
+
+/* Notes and actions */
+.mde__keys { margin: 0; color: var(--ink-muted); font: 400 14px/20px var(--font-sans); }
+.mde__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); }
+.mde__status { flex-basis: 100%; margin: 0; color: var(--ink); font: 600 14px/20px var(--font-sans); }
+.mde__status:empty { display: none; }
+.mde__note { display: flex; align-items: flex-start; gap: var(--space-2); flex: 1 1 320px; max-width: 64ch; margin: 0; color: var(--ink-muted); font: 400 14px/20px var(--font-sans); }
+/* The icon box is one line tall, so the icon sits centred on the first line. */
+.mde__note svg { flex: none; height: 20px; }
+.mde__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+@media (min-width: 1024px) {
+  .mde__panes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .mde__pane--off { display: flex; }
+  .mde__input, .mde__preview { height: 560px; }
+  .mde__tool { width: 40px; height: 40px; }
+}
+
+@media (max-width: 639px) {
+  .mde__actions { width: 100%; }
+  .mde__actions > * { flex: 1 1 auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mde__tool { transition: none; }
+}
