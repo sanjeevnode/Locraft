@@ -18,11 +18,26 @@ export function fits(accept: string, file: { name: string; type: string }): Fit 
   return 'no';
 }
 
-const CUSTOM_ACCEPT: Record<string, string> = {
-  'image-cropper': ACCEPT.IMAGES.types, 'passport-photo-maker': ACCEPT.IMAGES.types, 'profile-picture-maker': ACCEPT.IMAGES.types,
-  'image-color-picker': ACCEPT.IMAGES.types, 'pdf-editor': ACCEPT.PDF.types, 'pdf-signer': ACCEPT.PDF.types,
-  'pdf-redactor': ACCEPT.PDF.types, 'pdf-form-filler': ACCEPT.PDF.types,
-};
+/**
+ * What each hands-on tool opens. A hands-on tool that is not listed opens no file (calculators, timers,
+ * generators, invoice makers), opens any file (hex viewer, folder tools), or does not yet take a file handed over
+ * from another tool. Those are not offered for a dropped file or a result, since they would open empty.
+ */
+const CSV_TYPES = 'text/csv,text/tab-separated-values,.csv,.tsv';
+const accepting = (types: string, slugs: string[]) => slugs.map((slug) => [slug, types] as const);
+const CUSTOM_ACCEPT: Record<string, string> = Object.fromEntries([
+  ...accepting(ACCEPT.IMAGES.types, [
+    'image-cropper', 'passport-photo-maker', 'profile-picture-maker', 'image-color-picker', 'image-redactor',
+    'image-viewer', 'social-media-image-resizer', 'meme-generator',
+    'instagram-grid-maker', 'instagram-carousel-splitter', 'screenshot-beautifier', 'browser-mockup', 'phone-mockup',
+    'tablet-mockup', 'laptop-mockup', 'macos-window-frame', 'windows-window-frame',
+  ]),
+  ...accepting(ACCEPT.PDF.types, [
+    'pdf-editor', 'pdf-signer', 'pdf-redactor', 'pdf-form-filler',
+  ]),
+  ...accepting(CSV_TYPES, ['csv-analyzer', 'csv-charts', 'csv-cleaner', 'csv-sort-and-filter']),
+  ...accepting('text/markdown,.md,.markdown', ['markdown-editor']),
+]);
 const TEXTLIKE = /^(text\/|application\/(json|xml|javascript|x-yaml|yaml|sql))/;
 const TEXT_EXT = /\.(txt|text|log|md|markdown|csv|tsv|json|xml|yaml|yml|html?|css|js|mjs|cjs|sql|svg)$/i;
 
@@ -34,7 +49,7 @@ export async function acceptLists(): Promise<Map<string, string>> {
   const map = new Map<string, string>();
   for (const [slug, runner] of Object.entries(RUNNER)) {
     if (runner === 'file') map.set(slug, ENGINES[slug]?.().accept ?? '');
-    else if (runner === 'custom') map.set(slug, CUSTOM_ACCEPT[slug] ?? '');
+    else if (runner === 'custom') { if (CUSTOM_ACCEPT[slug] !== undefined) map.set(slug, CUSTOM_ACCEPT[slug]); }
     else {
       // Text tools open text files; only those that name their own types count as exact.
       const e = textEngineFor(slug);
