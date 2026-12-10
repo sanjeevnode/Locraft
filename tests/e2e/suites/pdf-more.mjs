@@ -193,8 +193,11 @@ export default async function pdfMore(t) {
   await test('Duplicate File Finder groups identical files and exports CSV', async () => {
     await page.goto(`${base}/tools/duplicate-file-finder`);
     const f = (name, text) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
-    await page.getByTestId('files-input').setInputFiles([f('a.txt', 'hello world'), f('copy-of-a.txt', 'hello world'), f('b.txt', 'hello there'), f('c.txt', 'unique text here')]);
-    await page.waitForFunction(() => [...document.querySelectorAll('.stat')].some((s) => s.querySelector('dt')?.textContent === 'Duplicate groups'), null, { timeout: 20000 });
+    const files = [f('a.txt', 'hello world'), f('copy-of-a.txt', 'hello world'), f('b.txt', 'hello there'), f('c.txt', 'unique text here')];
+    const grouped = (ms) => page.waitForFunction(() => [...document.querySelectorAll('.stat')].some((s) => s.querySelector('dt')?.textContent === 'Duplicate groups'), null, { timeout: ms }).then(() => true, () => false);
+    // Files chosen before the tool has loaded are not seen, so choose them again if nothing shows.
+    for (let k = 0; k < 4 && !(await page.getByTestId('files-input').setInputFiles(files).then(() => grouped(5000))); k++);
+    assert(await grouped(15000), 'the duplicate groups show');
     assert((await stat('Duplicate groups').textContent()) === '1', 'one group');
     assert((await stat('Space to free').textContent()) === '11 B', await stat('Space to free').textContent());
     const group = await page.locator('.pf-group').first().innerText();
