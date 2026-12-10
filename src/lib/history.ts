@@ -96,10 +96,14 @@ export function timeAgo(at: number, now = Date.now()): string {
   return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-/** Removes everything Locraft keeps in this browser: history, favourites, theme and offline copies.
+/** Removes everything Locraft keeps in this browser: history, favourites, theme, tools' saved settings
+ *  (timers, remembered business details) and offline copies.
  *  The stats switch keeps its setting: clearing data must not turn counting back on. */
 export async function clearAllData() {
-  for (const k of [KEY, 'locraft-favorites', 'locraft-theme']) { try { localStorage.removeItem(k); } catch { /* blocked */ } }
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '');
+    for (const k of keys) if (k.startsWith('locraft-') && k !== 'locraft-stats') localStorage.removeItem(k);
+  } catch { /* blocked */ }
   window.dispatchEvent(new Event(EVENT));
   try { for (const k of await caches.keys()) if (k.startsWith('locraft-')) await caches.delete(k); } catch { /* no cache storage */ }
   try { await new Promise<void>((res) => { const r = indexedDB.deleteDatabase('keyval-store'); r.onsuccess = r.onerror = r.onblocked = () => res(); }); } catch { /* none */ }

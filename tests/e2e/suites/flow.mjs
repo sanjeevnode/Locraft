@@ -2,6 +2,21 @@
 export default async function flowSuite(t) {
   const { test, assert, page, base, png, pdfFile, fixture } = t;
 
+  await test('Clear all data removes every Locraft setting but keeps the stats switch', async () => {
+    await page.goto(`${base}/history`);
+    await page.evaluate(() => {
+      for (const k of ['locraft-timer-sound', 'locraft-world-clock', 'locraft-business-sender', 'locraft-theme']) localStorage.setItem(k, '1');
+      localStorage.setItem('locraft-stats', 'off');
+      localStorage.setItem('other-site-key', 'kept');
+    });
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Clear all data on this device' }).click();
+    await page.getByText('Everything Locraft kept in this browser is removed').waitFor();
+    const left = await page.evaluate(() => Object.keys(localStorage).sort());
+    assert(JSON.stringify(left) === JSON.stringify(['locraft-stats', 'other-site-key']), `left: ${left}`);
+    await page.evaluate(() => { localStorage.removeItem('locraft-stats'); localStorage.removeItem('other-site-key'); });
+  });
+
   await test('File finder names a dropped file and opens the chosen tool with it', async () => {
     await page.goto(`${base}/`);
     await page.locator('[data-testid="finder-input"]').setInputFiles([png]);
