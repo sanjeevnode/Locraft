@@ -74,10 +74,14 @@ export function histogram(sorted: Float64Array, integer: boolean, target = 16, d
   let step = niceStep((max - min) / target);
   if (dates) step = Math.max(DAY, step);
   if (integer) step = Math.max(1, Math.ceil(step));
-  const start = Math.floor(min / step) * step;
-  const count = Math.min(400, Math.max(1, Math.ceil((max - start) / step)));
-  const bins: Bin[] = Array.from({ length: count }, (_, i) => ({ from: start + i * step, to: start + (i + 1) * step, count: 0 }));
-  for (let i = 0; i < n; i++) bins[Math.min(count - 1, Math.floor((sorted[i] - start) / step))].count++;
+  // Edges are rounded to the step's decimals, and a value a rounding error below an edge (0.3 is 2.9999… tenths
+  // above 0) counts in the bin that starts at that edge, as it would on paper.
+  const decimals = Math.min(20, Math.max(0, 1 - Math.floor(Math.log10(step))));
+  const edge = (v: number) => Number(v.toFixed(decimals));
+  const start = edge(Math.floor(min / step + 1e-9) * step);
+  const count = Math.min(400, Math.max(1, Math.ceil((max - start) / step - 1e-9)));
+  const bins: Bin[] = Array.from({ length: count }, (_, i) => ({ from: edge(start + i * step), to: edge(start + (i + 1) * step), count: 0 }));
+  for (let i = 0; i < n; i++) bins[Math.max(0, Math.min(count - 1, Math.floor((sorted[i] - start) / step + 1e-9)))].count++;
   return bins;
 }
 

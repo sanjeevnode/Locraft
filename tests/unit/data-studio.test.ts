@@ -661,3 +661,42 @@ describe('Mock Data Generator', () => {
     expect(generateRows(all, 20_000, 'all')).toHaveLength(10_000);
   });
 });
+
+describe('review fixes', () => {
+  it('puts decimal values that sit on a bin edge in the bin that starts there', () => {
+    // (0.3 - 0.1) / 0.1 is 1.9999999999999998 in floating point; on paper it is 2.
+    const bins = histogram(Float64Array.from([0.1, 0.2, 0.3, 0.4, 1]), false);
+    expect(bins[0]).toEqual({ from: 0.1, to: 0.2, count: 1 });
+    expect(bins[1]).toEqual({ from: 0.2, to: 0.3, count: 1 });
+    expect(bins[2]).toEqual({ from: 0.3, to: 0.4, count: 1 });
+    expect(bins[3]).toEqual({ from: 0.4, to: 0.5, count: 1 });
+    expect(bins.at(-1)).toEqual({ from: 0.9, to: 1, count: 1 });
+    expect(bins.reduce((t, b) => t + b.count, 0)).toBe(5);
+  });
+
+  it('keeps axis ticks apart on large numbers with a small range', () => {
+    const t = niceTicks(1e15, 1e15 + 3);
+    expect(new Set(t.ticks).size).toBe(t.ticks.length);
+    expect(t.ticks[0]).toBe(1e15);
+    expect(t.ticks).toEqual([1e15, 1e15 + 1, 1e15 + 2, 1e15 + 3]);
+    expect(niceTicks(0, 1e-12).ticks).toEqual([0, 2e-13, 4e-13, 6e-13, 8e-13, 1e-12]);
+    expect(niceTicks(0.001, 0.0047).ticks).toEqual([0.001, 0.002, 0.003, 0.004, 0.005]);
+  });
+
+  it('never names the TypeScript array after a reserved word', () => {
+    expect(variableName('default')).toBe('defaultRows');
+    expect(variableName('class')).toBe('classRows');
+    const out = toTs([{ name: 'id', type: 'id', param: '1' }], [[1]], 'default');
+    const res = ts.transpileModule(out, { reportDiagnostics: true, compilerOptions: { target: ts.ScriptTarget.ES2022 } });
+    expect(res.diagnostics ?? []).toHaveLength(0);
+    expect(typeName('statuses')).toBe('Status');
+    expect(typeName('boxes')).toBe('Box');
+  });
+
+  it('says when a whole-number range holds no whole number', () => {
+    expect(checkFields([{ name: 'n', type: 'integer', param: '1.2 to 1.8' }])).toEqual(['n: There is no whole number from 1.2 to 1.8.']);
+    expect(checkFields([{ name: 'n', type: 'integer', param: '1.2 to 2.8' }])).toEqual([]);
+    const rows = generateRows([{ name: 'n', type: 'integer', param: '1.2 to 2.8' }], 50, 's');
+    expect(rows.every(([v]) => v === 2)).toBe(true);
+  });
+});

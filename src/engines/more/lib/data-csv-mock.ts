@@ -79,6 +79,9 @@ const parseDay = (s: string) => {
 /** "1..100", "1-100", "-5..5", "5 to 10". */
 const RANGE = /^(-?\d+(?:\.\d+)?)\s*(?:\.\.|to|-)\s*(-?\d+(?:\.\d+)?)$/i;
 
+/** 10,000 rows of 100 fields is already about 10 MB of CSV. */
+export const MAX_FIELDS = 100;
+
 export type Schema = { fields: Field[]; error?: undefined } | { fields?: undefined; error: string; line: number };
 
 /**
@@ -109,6 +112,10 @@ export function parseSchema(text: string): Schema {
       if (rest && !m) return { error: `Line ${line}: write the range as two numbers, such as ${type} 1..100.`, line };
       [f.a, f.b] = m ? [Number(m[1]), Number(m[2])] : type === 'int' ? [1, 1000] : [1, 500];
       if (f.a > f.b) [f.a, f.b] = [f.b, f.a];
+      // Past these, numbers lose digits (or print as 1e+21).
+      const top = type === 'int' ? Number.MAX_SAFE_INTEGER : 1e13;
+      if (Math.abs(f.a) > top || Math.abs(f.b) > top) return { error: `Line ${line}: keep the range between -${top.toLocaleString('en-US')} and ${top.toLocaleString('en-US')}.`, line };
+      if (type === 'int' && Math.ceil(f.a) > Math.floor(f.b)) return { error: `Line ${line}: there is no whole number from ${f.a} to ${f.b}. Use a wider range, or price for decimals.`, line };
     } else if (type === 'date') {
       const parts = rest ? rest.split(/\s*(?:\.\.|\bto\b)\s*/i) : [];
       if (rest && parts.length !== 2) return { error: `Line ${line}: write the dates as a range, such as date 2024-01-01..2024-12-31.`, line };
@@ -122,6 +129,7 @@ export function parseSchema(text: string): Schema {
       f.a = /^-?\d+$/.test(rest) ? Number(rest) : 1;
     }
     fields.push(f);
+    if (fields.length > MAX_FIELDS) return { error: `Use at most ${MAX_FIELDS} fields.`, line };
   }
   if (!fields.length) return { error: 'Add at least one field, such as “email: email”.', line: 1 };
   return { fields };

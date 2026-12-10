@@ -261,9 +261,13 @@ export function niceTicks(lo: number, hi: number, target = 5, whole = false): { 
   let step = niceStep((hi - lo) / target);
   // Counts and other whole numbers get whole ticks: 0, 1, 2 rather than 0, 0.5, 1.
   if (whole && step % 1) step = Math.ceil(step);
-  const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step;
+  // Round each tick to the step's own decimals (not to significant digits), so ticks on large numbers with a
+  // small range (1,000,000,000,000,001 to …003) stay apart.
+  const decimals = Math.min(20, Math.max(0, 1 - Math.floor(Math.log10(step))));
+  const round = (v: number) => Number(v.toFixed(decimals));
+  const a = round(Math.floor(lo / step) * step), b = round(Math.ceil(hi / step) * step);
   const ticks: number[] = [];
-  for (let v = a; v <= b + step / 2; v += step) ticks.push(Number(v.toPrecision(12)));
+  for (let i = 0; i <= 200; i++) { const v = round(a + i * step); if (v > b + step / 2) break; ticks.push(v); }
   return { lo: a, hi: b, ticks };
 }
 

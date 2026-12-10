@@ -6,6 +6,7 @@ import type { Grid } from './data-csv';
 
 export type Dialect = 'postgres' | 'mysql' | 'sqlite' | 'sqlserver';
 export type Kind = 'integer' | 'bigint' | 'decimal' | 'float' | 'boolean' | 'date' | 'timestamp' | 'timestamptz' | 'text';
+/** maxLength counts UTF-16 units, as SQL Server's NVARCHAR does (an emoji is 2); never less than the characters. */
 export interface ColumnType { kind: Kind; precision: number; scale: number; maxLength: number }
 
 const INT = /^[+-]?(?:0|[1-9]\d*)$/;
@@ -32,8 +33,7 @@ export function inferType(values: Iterable<string>): ColumnType {
   const s: Seen = { int: false, big: false, huge: false, dec: false, float: false, bool: false, date: false, stamp: false, zone: false, text: false };
   let intDigits = 0, scale = 0, maxLength = 0, any = false;
   for (const raw of values) {
-    const len = [...raw].length;
-    if (len > maxLength) maxLength = len;
+    if (raw.length > maxLength) maxLength = raw.length;
     const v = raw.trim();
     if (!v) continue;
     any = true;
@@ -134,7 +134,12 @@ export function sqlValue(raw: string | undefined, t: ColumnType, d: Dialect, emp
       const yes = /^(true|yes)$/i.test(v);
       return d === 'postgres' || d === 'mysql' ? (yes ? 'TRUE' : 'FALSE') : yes ? '1' : '0';
     }
-    case 'date': case 'timestamp': case 'timestamptz': return `'${v}'`;
+    case 'date': case 'timestamp': return `'${v}'`;
+    case 'timestamptz': {
+      // Offsets as +05:30, the one form every database reads; MySQL also does not read Z.
+      const s = v.replace(/([+-]\d{2})(\d{2})$/, '$1:$2');
+      return `'${d === 'mysql' ? s.replace(/Z$/, '+00:00') : s}'`;
+    }
     default: return sqlString(raw, d);
   }
 }
@@ -147,16 +152,27 @@ export function tidyName(s: string, fallback: string): string {
   return /^\d/.test(t) ? `col_${t}` : t;
 }
 
-/** Makes repeated names unique: id, id_2, id_3. */
+/** Makes repeated names unique, ignoring case: id, id_2, id_3. Each name remembers its next number, so thousands of repeats stay quick. */
 export function uniqueNames(names: string[]): string[] {
   const used = new Set<string>();
+  const next = new Map<string, number>();
   return names.map((n) => {
-    let name = n, k = 2;
-    while (used.has(name.toLowerCase())) name = `${n}_${k++}`;
+    const base = n.toLowerCase();
+    let name = n;
+    if (used.has(base)) {
+      let k = next.get(base) ?? 2;
+      while (used.has(`${base}_${k}`)) k++;
+      name = `${n}_${k}`;
+      next.set(base, k + 1);
+    }
     used.add(name.toLowerCase());
     return name;
   });
 }
+
+/** The most columns a table can have in each database (MySQL's InnoDB limit, SQLite's default). */
+export const MAX_COLUMNS: Record<Dialect, number> = { postgres: 1600, mysql: 1017, sqlite: 2000, sqlserver: 1024 };
+export const DIALECT_NAME: Record<Dialect, string> = { postgres: 'PostgreSQL', mysql: 'MySQL', sqlite: 'SQLite', sqlserver: 'SQL Server' };
 
 export interface SqlOptions { dialect: Dialect; table: string; batch: number; create: boolean; drop: boolean; emptyAsNull: boolean }
 export interface SqlResult { sql: string; types: ColumnType[]; statements: number; short: number; long: number; nul: boolean }
@@ -234,6 +250,25 @@ export function unquote(v: string): string {
 
 /** A number SQL can take bare. Leading zeros (007) are text, so they keep their zeros. */
 export const IN_NUMBER = /^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?$/;
+
+/**
+ * Compares two IN_NUMBER strings by value, digit by digit, so numbers past 2^53 (long IDs) still sort right.
+ * -0 equals 0.
+ */
+export function compareNumbers(a: string, b: string): number {
+  const neg = (s: string) => s[0] === '-' && /[1-9]/.test(s);
+  const na = neg(a), nb = neg(b);
+  if (na !== nb) return na ? -1 : 1;
+  const [ai, af = ''] = a.replace(/^[+-]/, '').split('.');
+  const [bi, bf = ''] = b.replace(/^[+-]/, '').split('.');
+  let c = ai.length - bi.length || (ai < bi ? -1 : ai > bi ? 1 : 0);
+  if (!c) {
+    const len = Math.max(af.length, bf.length);
+    const x = af.padEnd(len, '0'), y = bf.padEnd(len, '0');
+    c = x < y ? -1 : x > y ? 1 : 0;
+  }
+  return na ? -c : c;
+}
 
 export interface InOptions { quote: 'auto' | 'always'; column: string; chunk: number; perLine: boolean; backslash: boolean }
 export interface InResult { sql: string; numeric: boolean; lists: number }
@@ -376,7 +411,9 @@ export interface MinifyResult { sql: string; comments: number; multiline: boolea
 
 type Side = 'w' | 'q' | 'p' | 'o' | 'h';
 const sideOf = (t: Token): Side => {
-  if (t.type === 'word' || t.type === 'number') return 'w';
+  // A lone @ or # (PostgreSQL's absolute value and XOR) is an operator: "@ -5" must not become "@-5".
+  if (t.type === 'word') return /^[@#]+$/.test(t.text) ? 'o' : 'w';
+  if (t.type === 'number') return 'w';
   if (t.type === 'hint') return 'h';
   if (t.type === 'punct') return '(),;'.includes(t.text) ? 'p' : 'o';
   return 'q';
@@ -409,12 +446,13 @@ export function minifySql(sql: string, o: MinifyOptions): MinifyResult {
       atLineStart = true; prev = null; gap = false;
       continue;
     }
-    const text = t.type === 'hint' ? t.text.replace(/\s*[\r\n]+\s*/g, ' ') : t.text;
+    // A kept hint goes on one line, unless it holds a -- or # comment, which would then swallow the */.
+    const text = t.type === 'hint' && !/--|#/.test(t.text) ? t.text.replace(/\s*[\r\n]+\s*/g, ' ') : t.text;
     if (prev && o.statementLines && prev.type === 'punct' && prev.text === ';' && !atLineStart) { parts.push('\n'); atLineStart = true; }
     if (prev && gap && !atLineStart && needsSpace(sideOf(prev), sideOf(t))) parts.push(' ');
     parts.push(text);
     atLineStart = false;
-    if ((t.type === 'string' || t.type === 'quoted') && /[\r\n]/.test(text)) multiline = true;
+    if ((t.type === 'string' || t.type === 'quoted' || t.type === 'hint') && /[\r\n]/.test(text)) multiline = true;
     prev = t; gap = false;
   }
   return { sql: parts.join('').replace(/\s+$/, ''), comments, multiline };

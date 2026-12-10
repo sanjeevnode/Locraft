@@ -195,6 +195,7 @@ export function readParam(field: MockField): Prepared | string {
       const r = numberRange(p);
       if (!r) return `Write the range as two numbers, for example ${info.param.placeholder}.`;
       if (field.type === 'tags' && (r[0] < 0 || r[1] > 10)) return 'Use from 0 to 10 tags.';
+      if ((field.type === 'integer' || field.type === 'tags') && Math.ceil(r[0]) > Math.floor(r[1])) return `There is no whole number from ${r[0]} to ${r[1]}.`;
       if (Math.abs(r[0]) > 1e12 || Math.abs(r[1]) > 1e12) return 'Use numbers between -1,000,000,000,000 and 1,000,000,000,000.';
       return { kind: 'range', lo: r[0], hi: r[1] };
     }
@@ -432,16 +433,22 @@ export function typeName(table: string): string {
   const words = (table.trim() || 'mock data').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ');
   let last = words[words.length - 1];
   if (/ies$/i.test(last)) last = last.replace(/ies$/i, 'y');
-  else if (/(ss|x|z|ch|sh)es$/i.test(last)) last = last.replace(/es$/i, '');
+  else if (/(ss|x|z|ch|sh|atus|irus|ampus)es$/i.test(last)) last = last.replace(/es$/i, '');
   else if (/[^s]s$/i.test(last)) last = last.slice(0, -1);
   words[words.length - 1] = last;
   const name = words.map(capital).join('');
   return /^\d/.test(name) ? `T${name}` : name || 'Row';
 }
-/** "blog_posts" → "blogPosts". */
+/** Words a JavaScript variable cannot be called. */
+const RESERVED = new Set(('await break case catch class const continue debugger default delete do else enum export extends false finally for '
+  + 'function if implements import in instanceof interface let new null package private protected public return static super switch this throw '
+  + 'true try typeof var void while with yield').split(' '));
+
+/** "blog_posts" → "blogPosts"; "default" → "defaultRows", since a variable cannot have a reserved name. */
 export function variableName(table: string): string {
   const words = (table.trim() || 'mock data').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
   const name = words.map((w, i) => (i ? capital(w.toLowerCase()) : w.toLowerCase())).join('');
+  if (RESERVED.has(name)) return `${name}Rows`;
   return /^\d/.test(name) || !name ? `rows${capital(name)}` : name;
 }
 

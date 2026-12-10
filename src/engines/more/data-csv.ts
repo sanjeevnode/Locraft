@@ -1,15 +1,18 @@
 // Engines for src/tools/more/data-csv.ts: CSV tools (text in, text out), a mock data generator, and two SQL helpers.
 // The CSV work lives in ./lib/data-csv*.ts (unit tested); papaparse loads only when a CSV is read.
-import { area, num, plural, seg, sel, tog, txt, type Options } from '../kit';
+import { area, num, seg, sel, tog, txt, type Options } from '../kit';
 import type { TextEngine, TextResult } from '../text';
 import { formatBytes } from '@/lib/format';
 import {
-  NO_CELL, alignRows, columnLabel, delimName, delimPlural, dominantEol, eolLabel, eolName, findDuplicates, fmtN, isBlank, isEmptyRow,
-  joinCells, mergeRow, missingValues, pickColumns, percent, quoteCell, rangesText, readCsv, splitCell, widthOf, writeCsv,
+  NO_CELL, alignView, columnLabel, delimName, delimPlural, dominantEol, eolLabel, eolName, findDuplicates, fmtN, isBlank, isEmptyRow,
+  clip, joinCells, mergeRow, missingValues, pickColumns, percent, plural, quoteCell, rangesText, readCsv, shortList, splitCell, widthOf, writeCsv,
   writeTsvTable, type Grid, type Quoting, type Sheet,
 } from './lib/data-csv';
 import { validateCsv, type Problem } from './lib/data-csv-validate';
-import { IN_NUMBER, SqlError, buildIn, buildSql, minifySql, readValues, sqlType, tidyName, uniqueNames, unquote, type Dialect, type SplitMode } from './lib/data-csv-sql';
+import {
+  DIALECT_NAME, IN_NUMBER, MAX_COLUMNS, SqlError, buildIn, buildSql, compareNumbers, minifySql, readValues, sqlType, tidyName, uniqueNames, unquote,
+  type Dialect, type SplitMode,
+} from './lib/data-csv-sql';
 import { mockRows, parseSchema, seedFrom, sfc32 } from './lib/data-csv-mock';
 
 type Message = NonNullable<TextResult['message']>;
@@ -40,7 +43,16 @@ const quoteNote = (s: Sheet): Message | undefined => (s.quoteError
   : undefined);
 const oneColumnNote = (s: Sheet): Message | undefined => (!s.sure
   ? { tone: 'warning', title: 'Only one column found', text: 'No comma, semicolon, tab or pipe separates the values. If the data has more columns, choose its delimiter.' }
+  : delimNote(s));
+/** The delimiter chosen splits nothing, while another one would. */
+const delimNote = (s: Sheet): Message | undefined => (s.better
+  ? { tone: 'warning', title: `No ${delimPlural(s.delimiter)} found`, text: `The data looks separated by ${delimPlural(s.better)}. Choose ${delimName(s.better)}, or Detect automatically.` }
   : undefined);
+
+/** How row numbers are counted, for the notes under tables of rows. */
+const rowNumbers = (header: boolean) => (header ? 'Row numbers count the header as row 1, as a spreadsheet does.' : 'Row numbers count the first line of the file as row 1.');
+/** The input ended with a line break: so does the result. */
+const endsWithBreak = (s: string) => /[\r\n]$/.test(s);
 
 /** "Comma (detected)". */
 const delimRow = (s: Sheet): Row => ['Delimiter', `${delimName(s.delimiter)}${s.detected ? (s.sure ? ' (detected)' : ' (assumed)') : ''}`];
@@ -59,8 +71,11 @@ async function table(s: string, o: Options): Promise<Table> {
   return { sheet, header, width, data };
 }
 
-/** A file name that shows as a table on the page only when the result really is one cell per tab. */
-const tabName = (base: string, rows: Grid) => (rows.some((r) => r.some((c) => /[\r\n]/.test(c))) ? `${base}.txt` : `${base}.tsv`);
+/**
+ * A file name that shows as a table on the page only when the result really is one cell per tab: a cell with a
+ * tab or line break is written in quotes, which the page's table would split.
+ */
+const tabName = (base: string, rows: Grid) => (rows.some((r) => r.some((c) => /[\t\r\n]/.test(c))) ? `${base}.txt` : `${base}.tsv`);
 
 const DEFAULT_FIELDS = `id: row
 name: name
@@ -100,7 +115,8 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       const rows = sheet.rows;
       let quoted = 0;
       for (const r of rows) for (const c of r) if (c.includes(to) && !c.includes('"') && !/[\r\n]/.test(c)) quoted++;
-      const output = writeCsv(rows, to, o.quote === 'all' ? 'all' : 'minimal', dominantEol(sheet.eol));
+      const eol = dominantEol(sheet.eol);
+      const output = writeCsv(rows, to, o.quote === 'all' ? 'all' : 'minimal', eol) + (rows.length && endsWithBreak(s) ? eol : '');
       const same = sheet.delimiter === to;
       return {
         output,
@@ -144,9 +160,9 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       const eol = o.eol === 'crlf' ? '\r\n' : o.eol === 'lf' ? '\n' : dominantEol(sheet.eol);
       const before = eolName(sheet.eol);
       const after = eolLabel(eol);
-      const output = o.align
-        ? alignRows(rows.map((r) => r.map((c) => quoteCell(c, d, q))), d)
-        : rows.length ? writeCsv(rows, d, q, eol) + eol : '';
+      // The aligned view is for reading: it stops at about 10 MB, so long cells cannot blow it up.
+      const view = o.align ? alignView(rows.map((r) => r.map((c) => quoteCell(c, d, q))), d, 10_000_000) : null;
+      const output = view ? view.text : rows.length ? writeCsv(rows, d, q, eol) + eol : '';
       return {
         output,
         outputName: o.align ? 'aligned.txt' : d === '\t' ? tabName('formatted', rows) : d === '|' ? 'formatted.txt' : 'formatted.csv',
@@ -154,6 +170,8 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
         rows: o.align ? [delimRow(sheet)] : [delimRow(sheet), ['Line endings', before === after || before === 'None' ? after : `${before} → ${after}`]],
         message: combine([
           quoteNote(sheet),
+          delimNote(sheet),
+          view !== null && view.shown < rows.length && { tone: 'info', title: `The aligned view shows the first ${plural(view.shown, 'row')}`, text: 'Turn alignment off to get every row.' },
           Boolean(o.align) && { tone: 'info', title: 'A view for reading', text: 'The padding is not part of the data. Turn alignment off to get a CSV file.' },
           !o.pad && uneven > 0 && { tone: 'info', title: `${plural(uneven, 'row')} ${uneven === 1 ? 'has' : 'have'} fewer cells than the widest row`, text: 'Turn on “Give every row the same number of cells” to fill them with empty cells.' },
         ]),
@@ -183,9 +201,10 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       ];
       if (rep.problemRows.length) rows.push(['Rows with problems', rangesText(rep.problemRows)]);
       const more = total > listed ? ` The first ${fmtN(listed)} are listed.` : '';
+      const shape = rep.columns > 1 ? `${plural(rep.rows, 'row')} and ${plural(rep.columns, 'column')}, separated by ${delimPlural(rep.delimiter)}.` : `${plural(rep.rows, 'row')} in 1 column.`;
       const message: Message = errors + warnings === 0
-        ? { tone: 'success', title: 'No problems found', text: `${plural(rep.rows, 'row')} and ${plural(rep.columns, 'column')}, separated by ${delimPlural(rep.delimiter)}. This checks the structure only; it cannot tell whether the values are right.${notes ? ` See ${notes === 1 ? 'the note' : 'the notes'} below.` : ''}` }
-        : { tone: errors ? 'danger' : 'warning', title: [errors && plural(errors, 'error'), warnings && plural(warnings, 'warning')].filter(Boolean).join(' and '), text: `Row numbers count the header as row 1, as a spreadsheet does.${more}` };
+        ? { tone: 'success', title: 'No problems found', text: `${shape} This checks the structure only; it cannot tell whether the values are right.${notes ? ` See ${notes === 1 ? 'the note' : 'the notes'} below.` : ''}` }
+        : { tone: errors ? 'danger' : 'warning', title: [errors && plural(errors, 'error'), warnings && plural(warnings, 'warning')].filter(Boolean).join(' and '), text: `${rowNumbers(o.header !== false)}${more}` };
       return {
         stats: [['Rows', fmtN(rep.rows)], ['Columns', fmtN(rep.columns)], ['Errors', fmtN(errors)], ['Warnings', fmtN(warnings)]],
         rows,
@@ -215,19 +234,21 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       const t = await table(s, o);
       if (!t.width) return {};
       const d = String(o.dialect) as Dialect;
+      if (t.width > 10_000) return bad(`The data has ${fmtN(t.width)} columns`, `Databases allow at most a few thousand, so no SQL was made. If that is not right, check the delimiter.`);
       const raw = t.header ? Array.from({ length: t.width }, (_, i) => (t.header![i] ?? '').trim()) : Array.from({ length: t.width }, (_, i) => `column_${i + 1}`);
       const names = uniqueNames(raw.map((n, i) => (o.tidy && t.header ? tidyName(n, `column_${i + 1}`) : n || `column_${i + 1}`)));
       const res = buildSql(names, t.data.map((r) => r.cells), {
         dialect: d, table: String(o.table).trim() || 'my_table', batch: Number(o.batch), create: Boolean(o.create), drop: Boolean(o.drop && o.create), emptyAsNull: Boolean(o.nulls),
       });
-      const typed = names.slice(0, 50).map((n, i) => `${n} ${sqlType(res.types[i], d)}`).join(', ');
-      const types: Row = ['Column types', names.length > 50 ? `${typed} and ${names.length - 50} more` : typed];
+      const types: Row = ['Column types', shortList(names.slice(0, 51).map((n, i) => `${clip(n)} ${sqlType(res.types[i], d)}`).concat(Array<string>(Math.max(0, names.length - 51)).fill('')), 50)];
       return {
         output: res.sql, outputName: `${tidyName(String(o.table), 'my_table')}.sql`,
         stats: [['Rows', fmtN(t.data.length)], ['Columns', fmtN(names.length)], ['Statements', fmtN(res.statements + (o.create ? 1 : 0) + (o.drop && o.create ? 1 : 0))]],
         rows: [types],
         message: combine([
           quoteNote(t.sheet),
+          delimNote(t.sheet),
+          names.length > MAX_COLUMNS[d] && { tone: 'warning', title: `${DIALECT_NAME[d]} allows at most ${fmtN(MAX_COLUMNS[d])} columns`, text: `This table has ${fmtN(names.length)}, so CREATE TABLE will fail. Split the columns over more than one table.` },
           !t.data.length && { tone: 'info', title: 'No data rows', text: t.header ? 'Only the header row was found, so there is nothing to insert.' : undefined },
           res.short > 0 && { tone: 'warning', title: `${plural(res.short, 'row')} had too few cells`, text: 'The missing cells are NULL.' },
           res.long > 0 && { tone: 'warning', title: `${plural(res.long, 'row')} had more cells than there are columns`, text: 'The extra cells are left out.' },
@@ -259,7 +280,7 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
         return c.replace(/\r\n|[\t\r\n]/g, ' ');
       }));
       return {
-        output: rows.map((r) => r.join('\t')).join('\n'), outputName: 'data.tsv',
+        output: rows.map((r) => r.join('\t')).join('\n') + (rows.length && endsWithBreak(s) ? '\n' : ''), outputName: 'data.tsv',
         stats: [['Rows', fmtN(rows.filter((r) => !isBlank(r)).length)], ['Columns', fmtN(widthOf(rows))], ['Cells changed', fmtN(changed)]],
         rows: [delimRow(sheet)],
         message: combine([
@@ -286,16 +307,20 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
     ],
     run: async (s, o) => {
       if (!s.trim()) return {};
-      const sheet = await readCsv(s, '\t', Boolean(o.quotes));
+      let sheet = await readCsv(s, '\t', Boolean(o.quotes));
+      // Raw tab-separated data often has quotes that are just characters ("5" screen", a cell that starts
+      // with a quotation). Read as Excel quoting, one of them would swallow the rest of the file into one cell.
+      const plainQuotes = sheet.quoteError;
+      if (plainQuotes) sheet = await readCsv(s, '\t', false);
       let rows = sheet.rows;
       if (o.unescape) rows = rows.map((r) => r.map((c) => (c.includes('\\') ? c.replace(/\\([tnr\\])/g, (_m, k: string) => ({ t: '\t', n: '\n', r: '\r', '\\': '\\' })[k] ?? k) : c)));
       const to = String(o.to);
       const width = widthOf(rows);
       return {
-        output: writeCsv(rows, to, o.quote === 'all' ? 'all' : 'minimal'), outputName: 'data.csv',
+        output: writeCsv(rows, to, o.quote === 'all' ? 'all' : 'minimal') + (rows.length && endsWithBreak(s) ? '\n' : ''), outputName: 'data.csv',
         stats: [['Rows', fmtN(rows.filter((r) => !isBlank(r)).length)], ['Columns', fmtN(width)]],
         message: combine([
-          quoteNote(sheet),
+          plainQuotes && { tone: 'info', title: 'Quotes kept as plain characters', text: `${plainQuotes.text} in row ${fmtN(plainQuotes.row)}, so the quotes do not follow Excel's rules. Every quote is kept as it is, and only tabs separate the cells.` },
           width === 1 && { tone: 'warning', title: 'No tabs found', text: 'Each line became one cell. For comma or semicolon separated data, use the CSV Delimiter Converter.' },
         ]),
       };
@@ -331,8 +356,8 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       return {
         output: writeCsv(out, t.sheet.delimiter), outputName: 'merged.csv',
         stats: [['Rows', fmtN(t.data.length)], ['Columns', fmtN(widthOf(out))]],
-        rows: [['Joined', cols.map((c) => columnLabel(t.header, c)).join(' + ')], delimRow(t.sheet)],
-        message: combine([quoteNote(t.sheet), cols.length === 1 && { tone: 'info', title: 'Only one column chosen', text: 'Name two or more columns, separated by commas, to join them.' }]),
+        rows: [['Joined', shortList(cols.map((c) => columnLabel(t.header, c)), 20, ' + ')], delimRow(t.sheet)],
+        message: combine([quoteNote(t.sheet), delimNote(t.sheet), cols.length === 1 && { tone: 'info', title: 'Only one column chosen', text: 'Name two or more columns, separated by commas, to join them.' }]),
       };
     },
   }),
@@ -364,7 +389,9 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       if (!sep) return bad('Type a separator', 'Choose what to split at, or type it under Separator.');
       const max = Number(o.max) || 0;
       const parts = t.data.map((r) => splitCell(r.cells[col] ?? '', sep, max, o.from === 'end', o.by === 'space', Boolean(o.trim)));
-      const count = Math.max(1, ...parts.map((p) => p.length));
+      // A loop, not Math.max(...parts): spreading 100,000 rows into one call overflows the stack.
+      let count = 1;
+      for (const p of parts) if (p.length > count) count = p.length;
       const base = t.header ? columnLabel(t.header, col) : `column_${col + 1}`;
       const given = String(o.names ?? '').split(',').map((n) => n.trim());
       const newNames = Array.from({ length: count }, (_, k) => given[k] || `${base}_${k + 1}`);
@@ -380,10 +407,13 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       return {
         output: writeCsv(out, t.sheet.delimiter), outputName: 'split.csv',
         stats: [['Rows', fmtN(t.data.length)], ['New columns', fmtN(count)]],
-        rows: [['Split', `${columnLabel(t.header, col)} into ${newNames.slice(0, 6).join(', ')}${count > 6 ? ` and ${count - 6} more` : ''}`], delimRow(t.sheet)],
+        rows: [['Split', `${clip(columnLabel(t.header, col))} into ${shortList(newNames, 6)}`], delimRow(t.sheet)],
         message: combine([
           quoteNote(t.sheet),
-          count === 1 && t.data.length > 0 && { tone: 'info', title: 'Nothing to split', text: 'No cell in that column has the separator.' },
+          delimNote(t.sheet),
+          count === 1 && t.data.length > 0 && (max === 1
+            ? { tone: 'info', title: 'Max parts is 1', text: 'Each cell stays whole. Set 2 or more, or 0 for no limit.' }
+            : { tone: 'info', title: 'Nothing to split', text: 'No cell in that column has the separator.' }),
           capped && { tone: 'info', title: 'Split into at most 100 parts', text: 'The rest of each cell stays in the last part.' },
         ]),
       };
@@ -408,7 +438,9 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       const rep = missingValues(t.data.map((r) => r.cells), t.width, markers, Boolean(o.trim));
       const label = (k: string) => (k === '' ? 'blank' : k === NO_CELL ? 'no cell' : k);
       const table2: Grid = [['#', 'Column', 'Missing', '% missing', 'Found as']];
+      const LIMIT = 10_000;
       rep.columns.forEach((c, i) => {
+        if (i >= LIMIT) return;
         const found = [...c.found.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${label(k)} ${fmtN(n)}`).join(', ');
         table2.push([String(i + 1), columnLabel(t.header, i), fmtN(c.missing), percent(c.missing, t.data.length), found]);
       });
@@ -416,15 +448,18 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       const gapRows = rep.gaps.map((i) => t.data[i].row);
       const rows: Row[] = [];
       if (gapRows.length) rows.push(['Rows with gaps', rangesText(gapRows)]);
-      if (empty.length) rows.push(['Empty columns', empty.join(', ')]);
+      if (empty.length) rows.push(['Empty columns', shortList(empty)]);
       return {
         output: writeTsvTable(table2), outputName: 'missing-values.tsv',
         stats: [['Rows', fmtN(t.data.length)], ['Rows with gaps', fmtN(gapRows.length)], ['Missing cells', fmtN(rep.missing)], ['Share missing', percent(rep.missing, rep.cells)]],
         rows: rows.length ? rows : undefined,
         message: combine([
           quoteNote(t.sheet),
+          delimNote(t.sheet),
+          t.width > LIMIT && { tone: 'info', title: `The first ${fmtN(LIMIT)} of ${fmtN(t.width)} columns are listed`, text: 'The counts above cover every column.' },
+          !t.data.length && { tone: 'info', title: 'No data rows', text: 'Only the header row was found. Turn off “First row has column names” if it is data.' },
           t.data.length > 0 && rep.missing === 0 && { tone: 'success', title: 'No missing values', text: `Every cell in ${plural(t.data.length, 'row')} has a value.` },
-          gapRows.length > 0 && { tone: 'info', title: `${plural(gapRows.length, 'row')} of ${fmtN(t.data.length)} ${gapRows.length === 1 ? 'has' : 'have'} gaps`, text: 'Row numbers count the header as row 1, as a spreadsheet does.' },
+          gapRows.length > 0 && { tone: 'info', title: `${plural(gapRows.length, 'row')} of ${fmtN(t.data.length)} ${gapRows.length === 1 ? 'has' : 'have'} gaps`, text: rowNumbers(Boolean(t.header)) },
         ]),
       };
     },
@@ -458,8 +493,11 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       const blank = dup.dupOf.filter((x) => x === -2).length;
       const unique = cells.length - dup.duplicates - blank;
       const stats: Row[] = [['Rows', fmtN(cells.length)], ['Unique rows', fmtN(unique)], ['Duplicates', fmtN(dup.duplicates)]];
-      const keyText: Row = ['Compared', cols ? cols.map((c) => columnLabel(t.header, c)).join(', ') : 'Every column'];
-      const note = quoteNote(t.sheet);
+      const keyText: Row = ['Compared', cols ? shortList(cols.map((c) => columnLabel(t.header, c))) : 'Every column'];
+      const note = combine([quoteNote(t.sheet), delimNote(t.sheet)]);
+      const noKey: Message | undefined = dup.noKey
+        ? { tone: 'info', title: `${plural(dup.noKey, 'row has', 'rows have')} empty key columns`, text: `${dup.noKey === 1 ? 'It is' : 'They are'} not compared, so ${dup.noKey === 1 ? 'it never counts' : 'none of them counts'} as a duplicate${o.show === 'unique' ? ` and ${dup.noKey === 1 ? 'it is' : 'all are'} kept` : ''}.` }
+        : undefined;
       if (o.show === 'unique') {
         const keepLast = o.keep === 'last';
         const kept = cells.filter((_, i) => dup.dupOf[i] !== -2 && (keepLast ? dup.last[i] : dup.dupOf[i] === -1));
@@ -470,11 +508,12 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
             note,
             { tone: dup.duplicates ? 'info' : 'success', title: dup.duplicates ? `Removed ${plural(dup.duplicates, 'duplicate row')}` : 'No duplicate rows', text: dup.duplicates ? `The ${keepLast ? 'last' : 'first'} copy of each row is kept, in the original order.` : undefined },
             blank > 0 && { tone: 'info', title: `Left out ${plural(blank, 'empty row')}` },
+            noKey,
           ]),
         };
       }
       if (!dup.duplicates) {
-        return { stats, rows: [keyText], message: combine([note, { tone: 'success', title: 'No duplicate rows', text: o.case ? undefined : 'Turn on “Ignore upper and lower case” to also match rows that differ only in case.' }]) };
+        return { stats, rows: [keyText], message: combine([note, { tone: 'success', title: 'No duplicate rows', text: o.case ? undefined : 'Turn on “Ignore upper and lower case” to also match rows that differ only in case.' }, noKey]) };
       }
       const LIMIT = 10_000;
       const width = Math.max(t.width, 1);
@@ -488,7 +527,8 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
         stats, rows: [keyText, ['Duplicate groups', fmtN(dup.groups)]],
         message: combine([
           note,
-          { tone: 'info', title: `${plural(dup.duplicates, 'row repeats', 'rows repeat')} an earlier row`, text: `Row numbers count the header as row 1.${dup.duplicates > LIMIT ? ` The first ${fmtN(LIMIT)} are listed.` : ''}` },
+          { tone: 'info', title: `${plural(dup.duplicates, 'row repeats', 'rows repeat')} an earlier row`, text: `${rowNumbers(Boolean(t.header))}${dup.duplicates > LIMIT ? ` The first ${fmtN(LIMIT)} are listed.` : ''}` },
+          noKey,
         ]),
       };
     },
@@ -513,7 +553,7 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       const d = String(o.delimiter);
       const all = o.header ? [fields.map((f) => f.name), ...rows] : rows;
       return {
-        output: writeCsv(all, d), outputName: d === '\t' ? 'mock-data.tsv' : 'mock-data.csv',
+        output: writeCsv(all, d), outputName: d === '\t' ? tabName('mock-data', all) : 'mock-data.csv',
         stats: [['Rows', fmtN(rows.length)], ['Columns', fmtN(fields.length)]],
         rows: [['Seed', seed]],
         message: { tone: 'info', title: 'Made-up data for testing', text: `Write each field as “column: type”. Types: ${TYPE_HELP}. The same seed gives the same rows. Emails use example.com, example.org and example.net, which are reserved for examples.` },
@@ -539,6 +579,8 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
     run: (s, o) => {
       if (!s.trim()) return {};
       let values = readValues(s, String(o.split) as SplitMode);
+      const lineCount = s.split(/\r\n|\n|\r/).filter((l) => l.trim() !== '').length;
+      const splitAtCommas = o.split === 'auto' && lineCount > 1 && values.length > lineCount;
       if (o.trim) values = values.map((v) => unquote(v.trim()));
       values = values.filter((v) => v.trim() !== '');
       const total = values.length;
@@ -547,7 +589,7 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
       const allNumbers = values.every((v) => IN_NUMBER.test(v));
       if (o.sort !== 'keep') {
         const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
-        values = [...values].sort(allNumbers ? (a, b) => Number(a) - Number(b) : collator.compare);
+        values = [...values].sort(allNumbers ? compareNumbers : collator.compare);
         if (o.sort === 'desc') values.reverse();
       }
       if (!values.length) return bad('No values found', 'Put one value on each line, or separate them with commas.');
@@ -558,6 +600,7 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
         output: res.sql, outputName: 'in-clause.sql',
         stats: [['Values', fmtN(values.length)], ['Duplicates removed', fmtN(removed)], ['Lists', fmtN(res.lists)]],
         message: combine([
+          splitAtCommas && { tone: 'info', title: 'Lines were also split at commas', text: 'To keep each line as one value, such as “Smith, John”, choose New lines under “Values are separated by”.' },
           values.some((v) => v.toLowerCase() === 'null') && { tone: 'warning', title: 'NULL is written as the text \'NULL\'', text: 'An IN list never matches empty values. Add OR column IS NULL to find them.' },
           o.quote === 'auto' && !res.numeric && someNumbers && { tone: 'info', title: 'Every value is in quotes', text: zeros ? 'Some values have leading zeros or are not numbers, so they are treated as text.' : 'Some values are not numbers, so all are treated as text.' },
           res.lists > 1 && { tone: 'info', title: `Split into ${fmtN(res.lists)} lists`, text: `Each has at most ${fmtN(Number(o.chunk))} values, for databases with a limit (Oracle allows 1,000).${String(o.column).trim() ? '' : ' Add a column name to join them with OR.'}` },
@@ -577,8 +620,9 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
     ],
     run: (s, o) => {
       if (!s.trim()) return {};
-      // Backslash-escaped quotes and # comments mean MySQL: say so when the other mode is chosen.
-      const looksMysql = o.dialect !== 'mysql' && /\\'|(^|\s)#(\s|$)/m.test(s);
+      // Backslash-escaped quotes and # comments mean MySQL: say so when the other mode is chosen. PostgreSQL's
+      // E'...' strings also take \', so they are left out of the check.
+      const looksMysql = o.dialect !== 'mysql' && /\\'|(^|\s)#(\s|$)/m.test(s.replace(/(?<![\w$])[eE]'(?:[^'\\]|\\[\s\S]|'')*'/g, "''"));
       try {
         const res = minifySql(s, { mysql: o.dialect === 'mysql', keepHints: Boolean(o.hints), statementLines: Boolean(o.lines) });
         const a = new TextEncoder().encode(s).length, b = new TextEncoder().encode(res.sql).length;
@@ -586,7 +630,7 @@ export const TEXT_ENGINES: Record<string, () => TextEngine> = {
           output: res.sql, outputName: 'minified.sql',
           stats: [['Before', formatBytes(a)], ['After', formatBytes(b)], ['Saved', a ? `${Math.max(0, Math.round((1 - b / a) * 100))}%` : '0%'], ['Comments removed', fmtN(res.comments)]],
           message: combine([
-            res.multiline && { tone: 'info', title: 'Some line breaks stay', text: 'They are inside strings or quoted names, where they are part of the data.' },
+            res.multiline && { tone: 'info', title: 'Some line breaks stay', text: 'They are inside strings, quoted names or kept hints, where removing them would change the SQL.' },
             looksMysql && { tone: 'info', title: 'Is this MySQL?', text: MYSQL_HINT },
           ]),
         };

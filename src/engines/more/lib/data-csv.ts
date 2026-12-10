@@ -105,6 +105,8 @@ export interface Sheet {
   bom: boolean;
   /** The first quote problem the parser met (row numbers count from 1). */
   quoteError?: { row: number; text: string };
+  /** A chosen delimiter split nothing, but this one would. */
+  better?: string;
 }
 
 const BOM = 0xfeff;
@@ -133,7 +135,12 @@ export async function readCsv(text: string, delimiter = 'auto', quotes = true): 
     if (q) quoteError = { row: (q.row ?? 0) + 1, text: q.code === 'MissingQuotes' ? 'A quote is never closed' : 'A closing quote is followed by more text' };
   }
   while (rows.length && isBlank(rows[rows.length - 1])) rows.pop();
-  return { rows, delimiter: found.delimiter, sure: found.sure, detected: delimiter === 'auto', eol, bom, quoteError };
+  let better: string | undefined;
+  if (delimiter !== 'auto' && rows.length && rows.every((r) => r.length === 1)) {
+    const guess = detectDelimiter(norm);
+    if (guess.sure && guess.delimiter !== found.delimiter) better = guess.delimiter;
+  }
+  return { rows, delimiter: found.delimiter, sure: found.sure, detected: delimiter === 'auto', eol, bom, quoteError, better };
 }
 
 /** A blank line: one empty cell. */
@@ -243,18 +250,45 @@ export function displayWidth(s: string): number {
   return w;
 }
 
+/** Columns are padded to at most this width; a longer cell runs on, so one long note cannot pad every row. */
+export const ALIGN_CAP = 60;
+
 /**
- * Rows as a monospaced text view, each column padded to its widest cell. The delimiter stays right after
- * each cell ("Ana,   Lisbon"); tab-separated rows get two spaces instead. Line breaks inside cells show as
- * ↵ so every row stays on one line.
+ * Rows as a monospaced text view, each column padded to its widest cell (up to ALIGN_CAP). The delimiter stays
+ * right after each cell ("Ana,   Lisbon"); tab-separated rows get two spaces instead. Line breaks inside cells
+ * show as ↵ so every row stays on one line. Rows stop once the text would pass `budget` characters.
  */
-export function alignRows(rows: Grid, delimiter: string): string {
+export function alignView(rows: Grid, delimiter: string, budget = Infinity): { text: string; shown: number } {
   const cells = rows.map((r) => r.map((c) => c.replace(/\r\n|\r|\n/g, '↵')));
   const widths: number[] = [];
-  const cw = cells.map((r) => r.map((c, i) => { const w = displayWidth(c); if (w > (widths[i] ?? 0)) widths[i] = w; return w; }));
+  const cw = cells.map((r) => r.map((c, i) => { const w = displayWidth(c); if (Math.min(w, ALIGN_CAP) > (widths[i] ?? 0)) widths[i] = Math.min(w, ALIGN_CAP); return w; }));
   const after = delimiter === '\t' ? '' : delimiter;
   const gap = delimiter === '\t' ? '  ' : ' ';
-  return cells.map((r, ri) => r.map((c, i) => (i === r.length - 1 ? c : c + after + ' '.repeat(widths[i] - cw[ri][i]) + gap)).join('').trimEnd()).join('\n');
+  const lines: string[] = [];
+  let size = 0;
+  for (let ri = 0; ri < cells.length; ri++) {
+    const r = cells[ri];
+    const line = r.map((c, i) => (i === r.length - 1 ? c : c + after + ' '.repeat(Math.max(0, widths[i] - cw[ri][i])) + gap)).join('').trimEnd();
+    size += line.length + 1;
+    if (size > budget && lines.length) break;
+    lines.push(line);
+  }
+  return { text: lines.join('\n'), shown: lines.length };
+}
+export const alignRows = (rows: Grid, delimiter: string) => alignView(rows, delimiter).text;
+
+/** A label cut to `max` characters with "…", never through the middle of an emoji. */
+export function clip(s: string, max = 60): string {
+  if (s.length <= max) return s;
+  let head = s.slice(0, max - 1);
+  if (/[\ud800-\udbff]$/.test(head)) head = head.slice(0, -1);
+  return `${head}…`;
+}
+
+/** "a, b, c and 12 more", for rows that name columns; each name is clipped, so one huge header stays readable. */
+export function shortList(items: string[], max = 20, sep = ', '): string {
+  const shown = items.slice(0, max).map((x) => clip(x));
+  return items.length > max ? `${shown.join(sep)} and ${fmtN(items.length - max)} more` : shown.join(sep);
 }
 
 /** 2, 3, 4, 7, 9, 10 → "2-4, 7, 9-10", with at most `max` parts before "and N more". */
@@ -273,6 +307,8 @@ export function rangesText(nums: number[], max = 500): string {
 }
 
 export const fmtN = (n: number) => n.toLocaleString('en-US');
+/** "1 row", "94,340 rows": the count with thousands separators, like the stats beside it. */
+export const plural = (n: number, one: string, many = `${one}s`) => `${fmtN(n)} ${n === 1 ? one : many}`;
 export const percent = (part: number, whole: number) => {
   if (!whole || !part) return '0%';
   const p = (part / whole) * 100;
@@ -326,25 +362,41 @@ export interface Duplicates {
   last: boolean[];
   duplicates: number;
   groups: number;
+  /** Rows whose key columns are all empty: they are not compared, so they never count as duplicates. */
+  noKey: number;
 }
 
-/** A row's comparison key: chosen columns (or all), optionally ignoring case and extra spaces. */
-export function rowKey(r: string[], cols: number[] | null, width: number, ignoreCase: boolean, ignoreSpace: boolean): string {
+/**
+ * A row's comparison key: chosen columns (or all), optionally ignoring case and extra spaces. Comparing whole
+ * rows, empty cells at the end do not count, so "1," and "1,," match "1". Returns null when every key cell is
+ * empty.
+ */
+export function rowKey(r: string[], cols: number[] | null, width: number, ignoreCase: boolean, ignoreSpace: boolean): string | null {
   const pick = cols ?? Array.from({ length: Math.max(width, r.length) }, (_, i) => i);
-  return pick.map((i) => {
+  const vals = pick.map((i) => {
     let v = r[i] ?? '';
     if (ignoreSpace) v = v.trim().replace(/\s+/g, ' ');
     if (ignoreCase) v = v.toLowerCase();
     return v;
-  }).join('\u0000');
+  });
+  if (!cols) while (vals.length && vals[vals.length - 1] === '') vals.pop();
+  if (vals.every((v) => v.trim() === '')) return null;
+  return vals.join('\u0000');
 }
 
+/**
+ * Finds rows that repeat an earlier row. Blank rows are left out (-2). With key columns, a row whose keys are
+ * all empty is never matched: rows that lack an email are not copies of each other.
+ */
 export function findDuplicates(rows: Grid, cols: number[] | null, width: number, ignoreCase: boolean, ignoreSpace: boolean): Duplicates {
   const first = new Map<string, number>();
   const lastAt = new Map<string, number>();
-  const keys: (string | null)[] = rows.map((r, i) => {
+  let noKey = 0;
+  // null: a blank row; undefined: no key to compare.
+  const keys: (string | null | undefined)[] = rows.map((r, i) => {
     if (isEmptyRow(r)) return null;
     const k = rowKey(r, cols, width, ignoreCase, ignoreSpace);
+    if (k === null) { noKey++; return undefined; }
     lastAt.set(k, i);
     return k;
   });
@@ -353,10 +405,11 @@ export function findDuplicates(rows: Grid, cols: number[] | null, width: number,
   let duplicates = 0;
   keys.forEach((k, i) => {
     if (k === null) { dupOf.push(-2); return; }
+    if (k === undefined) { dupOf.push(-1); return; }
     const f = first.get(k);
     if (f === undefined) { first.set(k, i); dupOf.push(-1); } else { dupOf.push(f); duplicates++; groups.add(k); }
   });
-  return { dupOf, last: keys.map((k, i) => k !== null && lastAt.get(k) === i), duplicates, groups: groups.size };
+  return { dupOf, last: keys.map((k, i) => k === undefined || (k !== null && lastAt.get(k) === i)), duplicates, groups: groups.size, noKey };
 }
 
 /** Joins chosen cells with a separator, leaving out empty ones when asked. */
@@ -372,7 +425,8 @@ export function joinCells(r: string[], cols: number[], sep: string, skipEmpty: b
 export function mergeRow(r: string[], width: number, cols: number[], merged: string, keep: boolean, place: 'end' | 'first'): string[] {
   const row = r.length < width ? [...r, ...Array<string>(width - r.length).fill('')] : [...r];
   const drop = new Set(keep ? [] : cols);
-  const at = Math.min(...cols);
+  let at = Infinity;
+  for (const c of cols) if (c < at) at = c;
   const out: string[] = [];
   row.forEach((c, i) => {
     if (place === 'first' && i === at) out.push(merged);

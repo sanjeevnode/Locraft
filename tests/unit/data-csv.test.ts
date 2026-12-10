@@ -5,15 +5,15 @@ import { defaultOptions, type Options } from '@/engines/kit';
 import type { TextResult } from '@/engines/text';
 import { TEXT_ENGINES } from '@/engines/more/data-csv';
 import {
-  alignRows, countEol, detectDelimiter, displayWidth, dominantEol, eolName, findDuplicates, joinCells, mergeRow, missingValues, NO_CELL,
+  ALIGN_CAP, alignRows, alignView, countEol, detectDelimiter, displayWidth, dominantEol, eolName, findDuplicates, joinCells, mergeRow, missingValues, NO_CELL,
   percent, pickColumns, quoteCell, rangesText, readCsv, splitCell, writeCsv,
 } from '@/engines/more/lib/data-csv';
 import { positionOf, validateCsv } from '@/engines/more/lib/data-csv-validate';
 import {
-  buildIn, buildSql, inferType, minifySql, quoteIdent, quoteTable, readValues, sqlString, sqlType, sqlValue, tidyName, tokenizeSql,
-  uniqueNames, unquote, SqlError, type ColumnType,
+  buildIn, buildSql, compareNumbers, inferType, minifySql, quoteIdent, quoteTable, readValues, sqlString, sqlType, sqlValue, tidyName,
+  tokenizeSql, uniqueNames, unquote, SqlError, type ColumnType,
 } from '@/engines/more/lib/data-csv-sql';
-import { mockRows, parseSchema, seedFrom, sfc32, asciiName } from '@/engines/more/lib/data-csv-mock';
+import { MAX_FIELDS, mockRows, parseSchema, seedFrom, sfc32, asciiName } from '@/engines/more/lib/data-csv-mock';
 
 async function run(slug: string, input = '', opts: Options = {}): Promise<TextResult> {
   const engine = TEXT_ENGINES[slug]();
@@ -501,7 +501,7 @@ describe('engines', () => {
     expect(back.output).toBe('name,city,amount\n"Ruiz, Ana",Lisbon,"1,250.00"\nBen Okafor,Accra,980.50\nChloe Martin,Lyon,"2,100.00"');
     expect(back.message?.title).toBe('3 cells contain commas');
     const tab = await run('csv-delimiter-converter', 'a,b\r\n1,2\r\n', { to: '\t' });
-    expect([tab.output, tab.outputName]).toEqual(['a\tb\r\n1\t2', 'data.tsv']);
+    expect([tab.output, tab.outputName]).toEqual(['a\tb\r\n1\t2\r\n', 'data.tsv']);
     expect((await run('csv-delimiter-converter', 'one\ntwo')).message?.title).toBe('Only one column found');
   });
 
@@ -679,5 +679,220 @@ describe('engines', () => {
     const dups = await run('csv-duplicate-row-finder', big);
     expect(table(dups.output).length).toBe(10_001);
     expect(dups.message?.text).toMatch(/The first 10,000 are listed/);
+  });
+});
+
+describe('review fixes', () => {
+  const ts = (kind: ColumnType['kind']): ColumnType => ({ kind, precision: 0, scale: 0, maxLength: 0 });
+
+  it('validator: on a tie the header count wins, so the odd row is the one reported', () => {
+    const rep = validateCsv('a,b\r\n1,2\r\n3,4,5\r\n', 'auto', true);
+    expect(rep.columns).toBe(2);
+    expect(rep.problems.map((p) => [p.row, p.text])).toEqual([[3, '3 cells, expected 2']]);
+    const multi = validateCsv('a,b\n"x\ny",2\n3,4,5', 'auto', true);
+    expect(multi.problems.map((p) => [p.row, p.line, p.text])).toEqual([[3, 4, '3 cells, expected 2']]);
+    // Without a header, the first row is the one out of line when the others agree.
+    const noHeader = validateCsv('a\n3,4\n5,6', 'auto', false);
+    expect(noHeader.problems.map((p) => [p.row, p.text])).toEqual([[1, '1 cell, expected 2']]);
+    // A real majority still overrides the header.
+    expect(validateCsv('a,b\n1,2,3\n4,5,6\n7,8', ',', true).problems.map((p) => p.row)).toEqual([1, 4]);
+  });
+
+  it('validator: encoding hints get a row number, and count as rows with problems', () => {
+    const rep = validateCsv('name,city\nJosÃ©,Lisbon\nAna,Lima', 'auto', true);
+    expect(rep.problems.map((p) => [p.row, p.line, p.col])).toEqual([[2, 2, 4]]);
+    expect(rep.problemRows).toEqual([2]);
+  });
+
+  it('validator: says when the chosen delimiter splits nothing but another one would', () => {
+    const rep = validateCsv('a,b\n1,2\n3,4', ';', true);
+    expect(rep.problems[0]).toMatchObject({ severity: 'Warning', text: 'No semicolon splits the rows', fix: 'The data looks separated by commas. Choose Comma, or Detect automatically' });
+    expect(validateCsv('name\nAna\nBen', ';', true).counts.Warning).toBe(0);
+  });
+
+  it('validator: the problems listed are the first in the file, whatever check found them', () => {
+    const text = `a,b\n${Array(30).fill('1').join('\n')}\n${Array(30).fill('"x"y,2').join('\n')}`;
+    const rep = validateCsv(text, ',', true, 10);
+    expect(rep.problems.map((p) => p.row)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(rep.counts).toMatchObject({ Error: 30, Warning: 30 });
+  });
+
+  it('validator engine: explains row numbers when there is no header, and one column plainly', async () => {
+    const r = await run('csv-validator', '1,2\n3', { header: false });
+    expect(r.message?.text).toBe('Row numbers count the first line of the file as row 1.');
+    const one = await run('csv-validator', 'apple\npear\nplum');
+    expect(one.message?.text).toBe('2 rows in 1 column. This checks the structure only; it cannot tell whether the values are right. See the note below.');
+  });
+
+  it('CSV to SQL: makes repeated names unique quickly', () => {
+    const t = performance.now();
+    const names = uniqueNames(Array(20_000).fill('x'));
+    expect(performance.now() - t).toBeLessThan(1000);
+    expect([names[0], names[1], names[19_999], new Set(names).size]).toEqual(['x', 'x_2', 'x_20000', 20_000]);
+    expect(uniqueNames(['id', 'id', 'id_2'])).toEqual(['id', 'id_2', 'id_2_2']);
+  });
+
+  it('CSV to SQL: writes time zone offsets every database reads', () => {
+    expect(sqlValue('2024-01-01T10:00:00Z', ts('timestamptz'), 'mysql', true)).toBe("'2024-01-01T10:00:00+00:00'");
+    expect(sqlValue('2024-01-01T10:00:00Z', ts('timestamptz'), 'postgres', true)).toBe("'2024-01-01T10:00:00Z'");
+    expect(sqlValue('2024-01-01 10:00:00+0530', ts('timestamptz'), 'sqlserver', true)).toBe("'2024-01-01 10:00:00+05:30'");
+    expect(sqlValue('2024-01-01 10:00:00-05:00', ts('timestamptz'), 'sqlserver', true)).toBe("'2024-01-01 10:00:00-05:00'");
+    expect(sqlValue('2024-01-01', ts('timestamptz'), 'mysql', true)).toBe("'2024-01-01'");
+  });
+
+  it('CSV to SQL: sizes text columns in UTF-16 units, as NVARCHAR counts them', () => {
+    const emoji = inferType(['🎉'.repeat(200)]);
+    expect(emoji.maxLength).toBe(400);
+    expect(sqlType(emoji, 'sqlserver')).toBe('NVARCHAR(4000)');
+    expect(sqlType(inferType(['é'.repeat(255)]), 'mysql')).toBe('VARCHAR(255)');
+  });
+
+  it('CSV to SQL: warns past a database column limit and refuses absurd widths', async () => {
+    const wide = `${Array.from({ length: 1100 }, (_, i) => `c${i}`).join(',')}\n${Array(1100).fill('1').join(',')}`;
+    const ms = await run('csv-to-sql', wide, { dialect: 'sqlserver' });
+    expect(ms.message).toMatchObject({ tone: 'warning', title: 'SQL Server allows at most 1,024 columns' });
+    expect((await run('csv-to-sql', wide, { dialect: 'postgres' })).message?.tone).toBe('info');
+    const absurd = await run('csv-to-sql', 'x,'.repeat(20_000));
+    expect(absurd).toMatchObject({ message: { tone: 'danger', title: 'The data has 20,001 columns' } });
+    expect(absurd.output).toBeUndefined();
+  });
+
+  it('IN lists: sorts long numbers by value and says when lines were split at commas', async () => {
+    expect(['12345678901234567891', '12345678901234567890', '3', '-7', '0.5', '-0', '10.25', '10.3'].sort(compareNumbers))
+      .toEqual(['-7', '-0', '0.5', '3', '10.25', '10.3', '12345678901234567890', '12345678901234567891']);
+    expect(compareNumbers('-0', '0')).toBe(0);
+    expect(compareNumbers('-1.5', '-1.25')).toBeLessThan(0);
+    const big = await run('sql-in-clause-generator', '12345678901234567891\n12345678901234567890\n3', { sort: 'asc' });
+    expect(big.output).toBe('IN (3, 12345678901234567890, 12345678901234567891)');
+    const desc = await run('sql-in-clause-generator', '12345678901234567891\n12345678901234567890\n3', { sort: 'desc' });
+    expect(desc.output).toBe('IN (12345678901234567891, 12345678901234567890, 3)');
+    const names = await run('sql-in-clause-generator', 'Smith, John\nDoe, Jane');
+    expect(names.message?.title).toBe('Lines were also split at commas');
+    const kept = await run('sql-in-clause-generator', 'Smith, John\nDoe, Jane', { split: 'lines' });
+    expect([kept.output, kept.message]).toEqual(["IN ('Smith, John', 'Doe, Jane')", undefined]);
+    expect((await run('sql-in-clause-generator', '1,\n2,\n3')).message).toBeUndefined();
+  });
+
+  it('Mock CSV Generator: refuses an int range with no whole number in it', () => {
+    expect(parseSchema('x: int 1.5..1.7')).toMatchObject({ error: 'Line 1: there is no whole number from 1.5 to 1.7. Use a wider range, or price for decimals.' });
+    const ok = parseSchema('x: int 1.5..2.5');
+    expect(ok.fields?.[0]).toMatchObject({ a: 1.5, b: 2.5 });
+    expect(mockRows(ok.fields!, 20, sfc32(...seedFrom('z'))).every((r) => r[0] === '2')).toBe(true);
+  });
+
+  it('CSV Column Splitter: explains max parts of 1', async () => {
+    const r = await run('csv-column-splitter', 'a\nx y z', { max: 1 });
+    expect(r.message?.title).toBe('Max parts is 1');
+  });
+
+  it('TSV to CSV: reads quotes as plain characters when they do not follow Excel rules', async () => {
+    const r = await run('tsv-to-csv', 'a\tb\n"Hello" she said\tx\n5" screen\ty\n');
+    expect(r.output).toBe('a,b\n"""Hello"" she said",x\n"5"" screen",y\n');
+    expect(r.message).toMatchObject({ tone: 'info', title: 'Quotes kept as plain characters' });
+    expect(r.message?.text).toContain('A closing quote is followed by more text in row 2');
+    // Excel-style quoting that is well formed is still read.
+    expect((await run('tsv-to-csv', '"a\tb"\tc\n1\t2')).output).toBe('a\tb,c\n1,2');
+  });
+
+  it('keeps a final line break in the converters', async () => {
+    expect((await run('csv-delimiter-converter', 'a,b\n1,2\n')).output).toBe('a;b\n1;2\n');
+    expect((await run('csv-delimiter-converter', 'a,b\n1,2')).output).toBe('a;b\n1;2');
+    expect((await run('csv-to-tsv', 'a,b\n1,2\n')).output).toBe('a\tb\n1\t2\n');
+    expect((await run('tsv-to-csv', 'a\tb\n1\t2\n')).output).toBe('a,b\n1,2\n');
+  });
+
+  it('Duplicate Row Finder: never matches rows on empty keys, and ignores empty cells at the end', async () => {
+    const byKey = await run('csv-duplicate-row-finder', 'id,email\n1,\n2,\n3,x\n4,X', { by: 'keys', keys: 'email', case: true });
+    expect(stat(byKey, 'Duplicates')).toBe('1');
+    expect(table(byKey.output).slice(1)).toEqual([['5', '4', '4', 'X']]);
+    expect(byKey.message?.text).toContain('2 rows have empty key columns. They are not compared, so none of them counts as a duplicate.');
+    const unique = await run('csv-duplicate-row-finder', 'id,email\n1,\n2,\n3,x\n4,x', { by: 'keys', keys: 'email', show: 'unique' });
+    expect(unique.output).toBe('id,email\n1,\n2,\n3,x');
+    expect(findDuplicates([['1'], ['1', ''], ['1', '', '']], null, 2, false, false).dupOf).toEqual([-1, 0, 0]);
+    const noHeader = await run('csv-duplicate-row-finder', 'a\na', { header: false });
+    expect(noHeader.message?.text).toBe('Row numbers count the first line of the file as row 1.');
+  });
+
+  it('Missing Values: notes a header with no rows, and counts with separators', async () => {
+    expect((await run('csv-missing-values', 'a,b')).message).toMatchObject({ tone: 'info', title: 'No data rows' });
+    const many = await run('csv-missing-values', `a,b\n${'1,\n'.repeat(1500)}`);
+    expect(many.message?.title).toBe('1,500 rows of 1,500 have gaps');
+    expect((await run('csv-missing-values', '1,\n2,3', { header: false })).message?.text).toBe('Row numbers count the first line of the file as row 1.');
+  });
+
+  it('SQL Minifier: keeps the space after a lone @, and line breaks in hints that hold comments', () => {
+    const m = (sql: string, mysql = false) => minifySql(sql, { mysql, keepHints: true, statementLines: false });
+    expect(m('SELECT a, @ -5, a <@ b').sql).toBe('SELECT a,@ -5,a<@b');
+    expect(m('SELECT @@ROWCOUNT, @x FROM t').sql).toBe('SELECT @@ROWCOUNT,@x FROM t');
+    const hint = m('/*!50001 CREATE VIEW v AS SELECT 1 -- note\n */ SELECT 2', true);
+    expect(hint.sql).toBe('/*!50001 CREATE VIEW v AS SELECT 1 -- note\n */ SELECT 2');
+    expect(hint.multiline).toBe(true);
+    expect(m('SELECT /*+ INDEX(t i)\n  */ 1').sql).toBe('SELECT /*+ INDEX(t i) */ 1');
+  });
+});
+
+describe('review fixes: bounded results and delimiter hints', () => {
+  it('aligned view caps column padding and stops at its budget', () => {
+    const long = 'x'.repeat(500);
+    const view = alignView([['a', 'b'], [long, '1'], ['c', '2']], ',');
+    expect(view.text.split('\n')[0]).toBe(`a,${' '.repeat(ALIGN_CAP - 1)} b`);
+    expect(view.text.split('\n')[1]).toBe(`${long}, 1`);
+    const cut = alignView(Array.from({ length: 100 }, () => ['abc', 'def']), ',', 200);
+    expect(cut.shown).toBeLessThan(100);
+    expect(cut.text.length).toBeLessThanOrEqual(200);
+  });
+
+  it('CSV Formatter: one long cell cannot pad a 5 MB view out of bounds', async () => {
+    const big = `a,b\n${'z'.repeat(1_000_000)},1\n${'1,2\n'.repeat(1_000_000)}`;
+    const t = performance.now();
+    const r = await run('csv-formatter', big, { align: true });
+    expect(performance.now() - t).toBeLessThan(8000);
+    expect(r.output!.length).toBeLessThanOrEqual(10_000_000);
+    expect(r.message?.title).toMatch(/^The aligned view shows the first [\d,]+ rows$/);
+  });
+
+  it('says when a chosen delimiter splits nothing but another would', async () => {
+    const r = await run('csv-delimiter-converter', 'a,b\n1,2', { from: ';', to: '|' });
+    expect(r.message).toMatchObject({ tone: 'warning', title: 'No semicolons found', text: 'The data looks separated by commas. Choose Comma, or Detect automatically.' });
+    const merge = await run('csv-column-merger', 'a;b\n1;2', { delimiter: '\t', columns: '1' });
+    expect(merge.message).toMatchObject({ tone: 'warning', title: 'No tabs found' });
+    expect(merge.message?.text).toMatch(/^The data looks separated by semicolons\. Choose Semicolon, or Detect automatically\./);
+    expect((await run('csv-formatter', 'name\nAna', { delimiter: ';' })).message).toBeUndefined();
+  });
+
+  it('shows tab-separated results as a table only when no cell holds a tab or line break', async () => {
+    expect((await run('csv-delimiter-converter', 'a,b\n1,2', { to: '\t' })).outputName).toBe('data.tsv');
+    expect((await run('csv-delimiter-converter', 'a,b\n"x\ty",2', { to: '\t' })).outputName).toBe('data.txt');
+    expect((await run('mock-csv-generator', '', { delimiter: '\t', fields: 'a: oneOf x\ty, z', seed: 's', count: 5 })).outputName).toBe('mock-data.txt');
+  });
+
+  it('CSV Missing Values lists at most 10,000 columns, and CSV to SQL handles many repeated names', async () => {
+    const wide = `${Array(12_000).fill('x').join(',')}\n${Array(12_000).fill('').join(',')}`;
+    const r = await run('csv-missing-values', wide);
+    expect(table(r.output)).toHaveLength(10_001);
+    expect(stat(r, 'Missing cells')).toBe('12,000');
+    expect(r.message?.title).toBe('The first 10,000 of 12,000 columns are listed');
+    expect(row(r, 'Empty columns')).toMatch(/ and 11,980 more$/);
+    const t = performance.now();
+    const sql = await run('csv-to-sql', `${Array(9000).fill('x').join(',')}\n${Array(9000).fill('1').join(',')}`);
+    expect(performance.now() - t).toBeLessThan(5000);
+    expect(sql.output).toContain('"x_9000" INTEGER');
+  });
+
+  it('Mock CSV Generator: keeps numbers exact and the field list a sensible size', () => {
+    expect(parseSchema('n: int 1..99999999999999999999').error).toBe('Line 1: keep the range between -9,007,199,254,740,991 and 9,007,199,254,740,991.');
+    expect(parseSchema('p: price 1..100000000000000').error).toBe('Line 1: keep the range between -10,000,000,000,000 and 10,000,000,000,000.');
+    expect(parseSchema(Array.from({ length: 101 }, (_, i) => `f${i}: int`).join('\n')).error).toBe(`Use at most ${MAX_FIELDS} fields.`);
+    expect(parseSchema(Array.from({ length: 100 }, (_, i) => `f${i}: int`).join('\n')).fields).toHaveLength(100);
+  });
+
+  it('SQL Minifier: PostgreSQL E strings do not look like MySQL', async () => {
+    const pg = await run('sql-minifier', "SELECT E'it\\'s -- x' -- note\nFROM t");
+    expect(pg.output).toBe("SELECT E'it\\'s -- x' FROM t");
+    expect(pg.message).toBeUndefined();
+    expect((await run('sql-minifier', "SELECT 'it\\'s -- x' FROM t")).message?.title).toBe('Is this MySQL?');
+    const t = performance.now();
+    await run('sql-minifier', `SELECT E'${"''x".repeat(1_500_000)}`);
+    expect(performance.now() - t).toBeLessThan(5000);
   });
 });

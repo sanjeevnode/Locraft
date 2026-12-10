@@ -1,6 +1,6 @@
 // CSV Validator: a scanner of its own (not papaparse), because the point is to say exactly where a file goes
 // wrong: the row, the line and the character. It reads the raw text, so it also sees mixed line endings.
-import { countEol, delimName, delimPlural, detectDelimiter, eolName, modeOf, type Eol } from './data-csv';
+import { countEol, delimName, delimPlural, detectDelimiter, eolName, type Eol } from './data-csv';
 
 export type Severity = 'Error' | 'Warning' | 'Note';
 /** A problem: a short description (`text`) and what to do about it (`fix`). */
@@ -156,11 +156,15 @@ export function validateCsv(input: string, delimiter: string, hasHeader: boolean
   const text = bom ? input.slice(1) : input;
   const found = delimiter === 'auto' ? detectDelimiter(text) : { delimiter, sure: true };
   const d = found.delimiter;
+  // Each check fills its own list in file order, so the first `limit` problems overall can be picked at the end.
   const fileLevel: Problem[] = [];
-  const located: Problem[] = [];
+  const encodingHints: Problem[] = [];
+  const quoteIssues: Problem[] = [];
+  const headerIssues: Problem[] = [];
+  const shapeIssues: Problem[] = [];
   const counts: Record<Severity, number> = { Error: 0, Warning: 0, Note: 0 };
   const problemRows = new Set<number>();
-  const add = (p: Problem, list = located) => {
+  const add = (p: Problem, list: Problem[]) => {
     counts[p.severity]++;
     if (p.row && p.severity !== 'Note') problemRows.add(p.row);
     if (list.length < limit) list.push(p);
@@ -172,17 +176,17 @@ export function validateCsv(input: string, delimiter: string, hasHeader: boolean
   const nul = firstAndCount(text, /\u0000/g);
   if (nul) {
     encoding = 'Probably UTF-16';
-    add({ severity: 'Error', ...positionOf(text, nul.index), text: plural(nul.count, 'NUL character'), fix: 'The file is probably UTF-16. Save it as UTF-8 and open it again' });
+    add({ severity: 'Error', ...positionOf(text, nul.index), text: plural(nul.count, 'NUL character'), fix: 'The file is probably UTF-16. Save it as UTF-8 and open it again' }, encodingHints);
   }
   const bad = firstAndCount(text, /\ufffd/g);
   if (bad) {
     if (!nul) encoding = 'Not UTF-8';
-    add({ severity: 'Warning', ...positionOf(text, bad.index), text: `${plural(bad.count, 'unreadable character')} (\ufffd)`, fix: 'The file is probably not UTF-8 (perhaps Windows-1252). Save it as UTF-8' });
+    add({ severity: 'Warning', ...positionOf(text, bad.index), text: `${plural(bad.count, 'unreadable character')} (\ufffd)`, fix: 'The file is probably not UTF-8 (perhaps Windows-1252). Save it as UTF-8' }, encodingHints);
   }
   const moji = firstAndCount(text, MOJIBAKE);
-  if (moji) add({ severity: 'Warning', ...positionOf(text, moji.index), text: `Garbled text in ${plural(moji.count, 'place')}, such as Ã© for é`, fix: 'UTF-8 text was read as Windows-1252 at some point. Export it again as UTF-8' });
+  if (moji) add({ severity: 'Warning', ...positionOf(text, moji.index), text: `Garbled text in ${plural(moji.count, 'place')}, such as Ã© for é`, fix: 'UTF-8 text was read as Windows-1252 at some point. Export it again as UTF-8' }, encodingHints);
   const ctrl = firstAndCount(text, /[\u0001-\u0008\u000b\u000c\u000e-\u001f\u007f]/g);
-  if (ctrl) add({ severity: 'Warning', ...positionOf(text, ctrl.index), text: plural(ctrl.count, 'control character'), fix: 'Remove them; most programs do not expect them' });
+  if (ctrl) add({ severity: 'Warning', ...positionOf(text, ctrl.index), text: plural(ctrl.count, 'control character'), fix: 'Remove them; most programs do not expect them' }, encodingHints);
 
   // Line endings.
   const eol = countEol(text);
@@ -201,24 +205,21 @@ export function validateCsv(input: string, delimiter: string, hasHeader: boolean
     records++;
     if (records === 1) firstCount = r.fields;
     else freq.set(r.fields, (freq.get(r.fields) ?? 0) + 1);
-  }, (p) => add(p));
+  }, (p) => add(p, quoteIssues));
 
-  // The number of cells every row should have: the header's, unless most rows agree on another number.
+  // The number of cells every row should have: the header's (or the first row's), unless more than half of the
+  // other rows agree on another number. On a tie the first row wins, so one odd row is the one reported.
   const most = (m: Map<number, number>) => {
     let best: [number, number] = [0, 0];
-    for (const [k, v] of m) if (v > best[1] || (v === best[1] && k > best[0])) best = [k, v];
+    for (const [k, v] of m) if (v > best[1] || (v === best[1] && k === firstCount)) best = [k, v];
     return best;
   };
   const dataTotal = [...freq.values()].reduce((a, b) => a + b, 0);
   let expected = firstCount;
   let headerOff = false;
-  if (hasHeader) {
+  if (dataTotal) {
     const [count, times] = most(freq);
-    if (dataTotal && count !== firstCount && times / dataTotal >= 0.5) { expected = count; headerOff = true; }
-  } else if (records) {
-    const all = new Map(freq);
-    all.set(firstCount, (all.get(firstCount) ?? 0) + 1);
-    expected = most(all)[0];
+    if (count !== firstCount && times * 2 > dataTotal && times > (freq.get(firstCount) ?? 0)) { expected = count; headerOff = hasHeader; }
   }
 
   // Header names.
@@ -226,12 +227,12 @@ export function validateCsv(input: string, delimiter: string, hasHeader: boolean
     const seen = new Map<string, number>();
     header.forEach((h, i) => {
       const name = h.trim();
-      if (!name) { add({ severity: 'Warning', row: 1, line: 1, text: `Column ${i + 1} has no name`, fix: 'Give it a name' }); return; }
+      if (!name) { add({ severity: 'Warning', row: 1, line: 1, text: `Column ${i + 1} has no name`, fix: 'Give it a name' }, headerIssues); return; }
       const key = name.toLowerCase();
       const before = seen.get(key);
-      if (before !== undefined) add({ severity: 'Warning', row: 1, line: 1, text: `Columns ${before + 1} and ${i + 1} are both “${name}”`, fix: 'Rename one of them; many programs need names to be unique' });
+      if (before !== undefined) add({ severity: 'Warning', row: 1, line: 1, text: `Columns ${before + 1} and ${i + 1} are both “${name}”`, fix: 'Rename one of them; many programs need names to be unique' }, headerIssues);
       else seen.set(key, i);
-      if (h !== name) add({ severity: 'Note', row: 1, line: 1, text: `Spaces around the name “${name}”`, fix: 'Remove them, or the name may not match when it is looked up' });
+      if (h !== name) add({ severity: 'Note', row: 1, line: 1, text: `Spaces around the name “${name}”`, fix: 'Remove them, or the name may not match when it is looked up' }, headerIssues);
     });
   }
 
@@ -240,7 +241,7 @@ export function validateCsv(input: string, delimiter: string, hasHeader: boolean
   let pendingBlank: Problem[] = [];
   scan(text, d, (r) => {
     if (r.blank) { pendingBlank.push({ severity: 'Note', row: r.no, line: r.line, text: 'Empty row', fix: 'Remove it; some programs read it as a row of empty cells' }); return; }
-    for (const p of pendingBlank) add(p);
+    for (const p of pendingBlank) add(p, shapeIssues);
     pendingBlank = [];
     if (r.broken || r.fields === expected) return;
     let other = '';
@@ -254,17 +255,33 @@ export function validateCsv(input: string, delimiter: string, hasHeader: boolean
         add({
           severity: 'Error', row: 1, line: r.line, text: `Header has ${plural(r.fields, 'column')}, rows have ${expected}${uses}`,
           fix: other ? `Separate the header with ${delimPlural(d)}` : fewer ? 'Add the missing column names' : 'Remove the extra names, or add cells to the rows',
-        });
+        }, shapeIssues);
       }
     } else {
       add({
         severity: 'Error', row: r.no, line: r.line, text: `${plural(r.fields, 'cell')}, expected ${expected}${uses}`,
         fix: other ? `Separate this row with ${delimPlural(d)}` : fewer ? 'Add the missing cells; they can be empty' : `Put any cell that contains ${A_DELIM[d] ?? 'the delimiter'} in quotes`,
-      });
+      }, shapeIssues);
     }
   });
 
-  located.sort((a, b) => (a.line ?? 0) - (b.line ?? 0) || (a.col ?? 0) - (b.col ?? 0));
+  // A chosen delimiter that splits nothing, while another one would: say so, or a wrong choice reads as "no problems".
+  if (delimiter !== 'auto' && expected === 1 && records) {
+    const guess = detectDelimiter(text);
+    if (guess.sure && guess.delimiter !== d) {
+      add({ severity: 'Warning', text: `No ${delimName(d).toLowerCase()} splits the rows`, fix: `The data looks separated by ${delimPlural(guess.delimiter)}. Choose ${delimName(guess.delimiter)}, or Detect automatically` }, fileLevel);
+    }
+  }
+
+  // Without line breaks inside cells, a line is a row: give the encoding hints their row too.
+  if (!multiline) {
+    for (const p of encodingHints) {
+      if (p.line && !p.row) { p.row = p.line; if (p.severity !== 'Note') problemRows.add(p.row); }
+    }
+  }
+  const byPlace = (a: Problem, b: Problem) => (a.line ?? 0) - (b.line ?? 0) || (a.col ?? 0) - (b.col ?? 0);
+  // Each list is already in file order (the sort is stable), so the first `limit` after sorting are the first in the file.
+  const located = [...encodingHints, ...headerIssues, ...quoteIssues, ...shapeIssues].sort(byPlace);
   return {
     records,
     rows: hasHeader ? Math.max(0, records - 1) : records,

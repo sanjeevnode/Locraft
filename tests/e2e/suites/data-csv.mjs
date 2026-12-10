@@ -56,6 +56,12 @@ export default async function dataCsv(t) {
     await page.getByRole('radio', { name: 'Semicolons' }).click();
     await page.getByRole('radio', { name: 'Every cell' }).click();
     await expectOutput('"name";"note"\n"Ana";"said ""hi"", then left"\n"Ben";"ok"');
+    // Quotes that do not follow Excel's rules stay plain characters instead of swallowing the rest of the file.
+    await page.getByRole('radio', { name: 'Commas' }).click();
+    await page.getByRole('radio', { name: 'Only where needed' }).click();
+    await input().fill('size\tname\n5" screen\tTV\n"Big" one\tBox');
+    await expectOutput('size,name\n"5"" screen",TV\n"""Big"" one",Box');
+    await page.getByText('Quotes kept as plain characters').waitFor();
   });
 
   await test('CSV Formatter fixes the line endings of an opened file and lines up columns', async () => {
@@ -157,6 +163,11 @@ export default async function dataCsv(t) {
     await field('Key columns').fill('city');
     await expectStat('Duplicates', '2');
     await expectOutput('name,email,city\nAna Ruiz,ana@example.com,Lisbon\nBen Okafor,ben@example.org,Accra\nChloe Martin,chloe@example.net,Lyon');
+    // Rows with an empty key are not copies of each other.
+    await input().fill('name,city\nAna,\nBen,\nCara,Lyon\nDan,lyon');
+    await expectStat('Duplicates', '1');
+    await page.getByText('2 rows have empty key columns').waitFor();
+    await expectOutput('name,city\nAna,\nBen,\nCara,Lyon');
   });
 
   await test('Mock CSV Generator makes the same rows again from a seed', async () => {
