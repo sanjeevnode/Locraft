@@ -56,10 +56,10 @@ export const PDF_ENGINES: Record<string, () => Engine> = {
 
   'pdf-to-word': () => ({
     mode: 'each', accept: ACCEPT.PDF.types, acceptLabel: ACCEPT.PDF.label,
-    options: [tog('pageBreaks', 'Start each PDF page on a new page', true), tog('pictures', 'Keep pictures', true)],
+    options: [tog('pageBreaks', 'Start each PDF page on a new page', true)],
     note: 'Text, tables and pictures come across, set out again for Word, so the pages will not match the PDF line for line. Charts and drawings made of lines are left out. Scanned PDFs have no text, so run PDF OCR first.',
     action: (n) => `Convert ${plural(n, 'PDF')}`,
-    run: async (file, o, progress) => ({ blob: await (await import('../pdfword')).pdfToDocx(file, { pageBreaks: Boolean(o.pageBreaks), pictures: o.pictures !== false }, progress), name: renamed(file, 'docx') }),
+    run: async (file, o, progress) => ({ blob: await (await import('../pdfword')).pdfToDocx(file, { pageBreaks: Boolean(o.pageBreaks) }, progress), name: renamed(file, 'docx') }),
   }),
 
   'pdf-page-number-generator': () => pdfTool('Number', [
