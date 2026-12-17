@@ -163,6 +163,8 @@ export default async function pdfwordSuite(t) {
   await test('PDF to Word rebuilds tables, with and without drawn lines, and keeps pictures', async () => {
     await convert(asFile(await tablesPdf(makePng(80, 60)), 'sales.pdf'));
     await page.locator('[data-status="done"]').waitFor({ timeout: 30000 });
+    // One setting only, so it stays in the bar under the files and not in a panel at the side.
+    assert(await page.locator('.runner--bar .runner__panel--bar').count() === 1, 'the setting and the button are in the bar under the files');
     const out = await fileDownload();
     const tables = wordTables(out.bytes);
     const show = JSON.stringify(tables.map((rows) => rows.map((r) => r.map((c) => c.text))));
@@ -185,15 +187,6 @@ export default async function pdfwordSuite(t) {
     const xml = strFromU8(unzipSync(new Uint8Array(out.bytes))['word/document.xml']);
     assert((xml.match(/<w:drawing>/g) ?? []).length === 2, 'both pictures are placed');
     assert(/<w:pgSz [^>]*w:w="11900"[^>]*w:h="16840"/.test(xml), 'the page is the size of the PDF page');
-  });
-
-  await test('PDF to Word can leave the pictures out', async () => {
-    await convert(asFile(await tablesPdf(makePng(80, 60)), 'sales.pdf'), () => page.getByRole('switch', { name: 'Keep pictures' }).click());
-    await page.locator('[data-status="done"]').waitFor({ timeout: 30000 });
-    const out = await fileDownload();
-    const xml = strFromU8(unzipSync(new Uint8Array(out.bytes))['word/document.xml']);
-    assert(!xml.includes('<w:drawing>'), 'no pictures');
-    assert(wordTables(out.bytes).length === 2, 'the tables are still there');
   });
 
   await test('PDF to Word explains that a scan has no text', async () => {
