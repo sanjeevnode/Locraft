@@ -184,7 +184,7 @@ const SECTIONS: Section[] = [
   { category: 'pdf', group: 'Conversion', rows: [
     ['Image to PDF', 'Combine images into one PDF.', 'JPG,PNG,PDF', 'cv'],
     ['PDF to JPG', 'Save each PDF page as a JPG image.', 'PDF,JPG', 'cv'],
-    ['PDF to Word', 'Turn the text of a PDF into an editable Word document.', 'PDF,DOCX', 'cv'],
+    ['PDF to Word', 'Turn a PDF into an editable Word document, with its tables and pictures.', 'PDF,DOCX', 'cv'],
     ['PDF to PNG', 'Save each PDF page as a PNG image.', 'PDF,PNG', 'cv'],
     ['PDF to Text', 'Extract the text from a PDF.', 'PDF,TXT', 'cv'],
     ['HTML to PDF', 'Turn an HTML file into a PDF.', 'HTML,PDF', 'cv'],

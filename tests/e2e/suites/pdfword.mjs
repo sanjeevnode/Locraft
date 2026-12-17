@@ -1,4 +1,4 @@
-// PDF to Word, checked with a PDF made here and read back from the Word file's XML.
+// PDF to Word, checked with PDFs made here and read back from the Word file's XML.
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { PDFDocument as CantooDoc } from '@cantoo/pdf-lib';
 import { unzipSync, strFromU8 } from 'fflate';
@@ -63,8 +63,60 @@ async function gardenPdf() {
   return Buffer.from(await doc.save());
 }
 
+/** The tables of a .docx: for each row, its cells with their text, the columns they span and whether they are shaded. */
+function wordTables(bytes) {
+  const xml = strFromU8(unzipSync(new Uint8Array(bytes))['word/document.xml']);
+  return [...xml.matchAll(/<w:tbl>[\s\S]*?<\/w:tbl>/g)].map(([tbl]) => [...tbl.matchAll(/<w:tr[ >][\s\S]*?<\/w:tr>/g)].map(([tr]) => [...tr.matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)].map(([tc]) => ({
+    text: [...tc.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join(''),
+    span: Number(/<w:gridSpan w:val="(\d+)"/.exec(tc)?.[1] ?? 1),
+    shaded: /<w:shd [^>]*w:fill="(?!auto|FFFFFF)[0-9A-Fa-f]{6}"/.test(tc),
+    right: /<w:jc w:val="(?:right|end)"\/>/.test(tc),
+    bordered: /<w:top w:val="single"/.test(tc),
+    picture: tc.includes('<w:drawing>'),
+  }))));
+}
+
+const SALES = [['Region', 'Q1', 'Q2', 'Total'], ['North', '1,200', '1,350', '2,550'], ['South', '900', '1,100', '2,000']];
+const PEOPLE = [['Name', 'Role', 'City'], ['Asha Verma', 'Designer', 'Pune'], ['Rahul Nair', 'Engineer', 'Kochi'], ['Meera Shah', 'Manager', 'Surat']];
+
+/**
+ * One page: a heading, a table drawn with lines (shaded header, figures set to the right, a last
+ * row whose first three cells are one, with a picture in it), a paragraph, a table set in columns
+ * with no lines at all, a list, and a picture on its own.
+ */
+async function tablesPdf(png) {
+  const doc = await PDFDocument.create();
+  const regular = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const picture = await doc.embedPng(png);
+  const p = doc.addPage([595, 842]);
+  p.drawText('Sales report', { x: 72, y: 770, size: 20, font: bold });
+  const xs = [72, 232, 312, 392, 482], top = 740, rowH = 20;
+  p.drawRectangle({ x: xs[0], y: top - rowH, width: xs[4] - xs[0], height: rowH, color: rgb(0.85, 0.88, 0.93) });
+  const line = (x0, y0, x1, y1) => p.drawLine({ start: { x: x0, y: y0 }, end: { x: x1, y: y1 }, thickness: 0.6, color: rgb(0.2, 0.2, 0.2) });
+  for (let r = 0; r <= 4; r++) line(xs[0], top - r * rowH, xs[4], top - r * rowH);
+  // The lines between the first three columns stop above the last row.
+  xs.forEach((x, i) => line(x, top, x, top - (i === 1 || i === 2 ? 3 : 4) * rowH));
+  SALES.forEach((row, r) => row.forEach((text, c) => {
+    const font = r === 0 ? bold : regular;
+    const x = c === 0 ? xs[c] + 5 : xs[c + 1] - 5 - font.widthOfTextAtSize(text, 10);
+    p.drawText(text, { x, y: top - r * rowH - 14, size: 10, font });
+  }));
+  p.drawImage(picture, { x: xs[0] + 5, y: top - 4 * rowH + 3, width: 21, height: 14 });
+  p.drawText('All regions', { x: xs[0] + 32, y: top - 3 * rowH - 14, size: 10, font: regular });
+  p.drawText('4,550', { x: xs[4] - 5 - bold.widthOfTextAtSize('4,550', 10), y: top - 3 * rowH - 14, size: 10, font: bold });
+  p.drawText('The east office opens next year, so it is not in these figures yet.', { x: 72, y: 630, size: 11, font: regular });
+  PEOPLE.forEach((row, r) => row.forEach((text, c) => p.drawText(text, { x: [72, 220, 370][c], y: 595 - r * 15, size: 10, font: r === 0 ? bold : regular })));
+  ['Figures are in thousands.', 'Totals are rounded.'].forEach((text, i) => {
+    p.drawText(`${i + 1}.`, { x: 72, y: 515 - i * 15, size: 11, font: regular });
+    p.drawText(text, { x: 108, y: 515 - i * 15, size: 11, font: regular });
+  });
+  p.drawImage(picture, { x: 72, y: 360, width: 160, height: 120 });
+  return Buffer.from(await doc.save());
+}
+
 export default async function pdfwordSuite(t) {
-  const { test, assert, page, base, download } = t;
+  const { test, assert, page, base, download, makePng } = t;
   const asFile = (buffer, name) => ({ name, mimeType: 'application/pdf', buffer });
   const fileDownload = () => download(page, () => page.locator('.lc-file').getByRole('button', { name: 'Download' }).first().click());
   async function convert(file, setup) {
@@ -106,6 +158,42 @@ export default async function pdfwordSuite(t) {
     const paras = paragraphs((await fileDownload()).bytes);
     assert(!paras.some((p) => p.breakBefore || p.breakInside), 'no page breaks');
     assert(paras.some((p) => p.text === joined(P3)), 'page 2 text still there');
+  });
+
+  await test('PDF to Word rebuilds tables, with and without drawn lines, and keeps pictures', async () => {
+    await convert(asFile(await tablesPdf(makePng(80, 60)), 'sales.pdf'));
+    await page.locator('[data-status="done"]').waitFor({ timeout: 30000 });
+    const out = await fileDownload();
+    const tables = wordTables(out.bytes);
+    const show = JSON.stringify(tables.map((rows) => rows.map((r) => r.map((c) => c.text))));
+    assert(tables.length === 2, `two tables: ${show}`);
+    const [sales, people] = tables;
+    assert(JSON.stringify(sales.slice(0, 3).map((r) => r.map((c) => c.text))) === JSON.stringify(SALES), `the ruled table cell by cell: ${show}`);
+    assert(sales[0].every((c) => c.shaded) && !sales[1].some((c) => c.shaded), 'only the header row is shaded');
+    assert(sales.flat().every((c) => c.bordered), 'the drawn lines are borders');
+    assert(sales[1].slice(1).every((c) => c.right) && !sales[1][0].right, 'figures stay right-aligned, labels left');
+    assert(sales[3].length === 2 && sales[3][0].span === 3 && sales[3][0].text === 'All regions' && sales[3][1].text === '4,550', `the last row has a cell across three columns: ${JSON.stringify(sales[3])}`);
+    assert(sales[3][0].picture, 'the picture inside the table stays in its cell');
+    assert(JSON.stringify(people.map((r) => r.map((c) => c.text))) === JSON.stringify(PEOPLE), `the table without lines: ${show}`);
+    assert(!people.flat().some((c) => c.bordered), 'no borders where none are drawn');
+    const paras = paragraphs(out.bytes);
+    assert(paras.find((p) => p.text === 'Sales report')?.style === 'Heading1', 'the heading stays a heading');
+    assert(paras.some((p) => p.text === 'The east office opens next year, so it is not in these figures yet.'), 'the paragraph between the tables');
+    assert(paras.filter((p) => /^\d\.\t/.test(p.text)).length === 2, `the numbered list is not a table: ${paras.map((p) => p.text).join(' | ')}`);
+    const files = Object.keys(unzipSync(new Uint8Array(out.bytes)));
+    assert(files.filter((f) => /^word\/media\//.test(f)).length >= 1, `pictures are stored in the file: ${files.join(', ')}`);
+    const xml = strFromU8(unzipSync(new Uint8Array(out.bytes))['word/document.xml']);
+    assert((xml.match(/<w:drawing>/g) ?? []).length === 2, 'both pictures are placed');
+    assert(/<w:pgSz [^>]*w:w="11900"[^>]*w:h="16840"/.test(xml), 'the page is the size of the PDF page');
+  });
+
+  await test('PDF to Word can leave the pictures out', async () => {
+    await convert(asFile(await tablesPdf(makePng(80, 60)), 'sales.pdf'), () => page.getByRole('switch', { name: 'Keep pictures' }).click());
+    await page.locator('[data-status="done"]').waitFor({ timeout: 30000 });
+    const out = await fileDownload();
+    const xml = strFromU8(unzipSync(new Uint8Array(out.bytes))['word/document.xml']);
+    assert(!xml.includes('<w:drawing>'), 'no pictures');
+    assert(wordTables(out.bytes).length === 2, 'the tables are still there');
   });
 
   await test('PDF to Word explains that a scan has no text', async () => {

@@ -15,7 +15,7 @@ Built by [sanjeevnode](https://sanjeevnode.in) · [GitHub](https://github.com/sa
   - Effects: invert, sepia, black and white threshold, posterize, solarize, duotone, edges, emboss, film grain, vignette, halftone, pencil sketch, pixelate, colour blindness simulation, ASCII art, and a hands-on effects picker.
   - Social media and mockups: social image and link preview makers, a resizer for every platform size, a size reference, memes, captions, Instagram grids and carousels; browser, phone, tablet and laptop mockups, macOS and Windows window frames, a screenshot beautifier and code to image.
 - **PDF (45):**
-  - Conversions: Image, HTML, Word and Excel to PDF; PDF to JPG, PNG, text, HTML and Word (text only).
+  - Conversions: Image, HTML, Word and Excel to PDF; PDF to JPG, PNG, text, HTML and Word (text, tables and pictures).
   - Viewing and layout: a viewer with search, presentation mode, N-up pages per sheet, booklets; page size, font, colour space and size inspectors.
   - Editing: editor (text, whiteout, highlight, shapes, images), merge, split, extract, remove, reorder, rotate, crop, duplicate, page numbers, watermark, header and footer, metadata, bookmarks, comparison.
   - Security and optimisation: compress, password lock and unlock (AES-256), signer, form filler, OCR, redactor, repair, flatten, grayscale, image and attachment extraction, page size.
