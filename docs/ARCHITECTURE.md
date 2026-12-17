@@ -33,6 +33,8 @@
 
 **Shared document model:** Markdown (via marked), HTML (via turndown → Markdown) and plain text all become the same blocks (`docmodel.ts`). `pdfwrite.ts` lays them out as PDF and `docs.ts` writes them as DOCX, so every format supports headings, lists, links, code and tables.
 
+**PDF to Word:** a PDF holds no tables, only text at positions and drawn lines. `pdfword.ts` reads both with pdf.js (the text, and the lines, shading and pictures from the page's drawing commands) and `pdftable.ts`, which is plain geometry with no PDF or Word code in it, finds the tables two ways: grids from lines that cross (thin filled bars count as lines, a missing line means a merged cell), and tables without lines from text that keeps to the same columns, with the same gaps running down the page between them. Lists, and two or three columns of sentences, are told apart from tables and read in order. The `docx` library then writes real Word tables. Charts and other drawings made of lines are not converted.
+
 **Error handling:** errors carry a code (`unsupported_format`, `too_large`, `password_protected`, `damaged_file`) and a plain message shown on the file's row. The codes are what anonymous usage counts will report later.
 
 ## Next steps in the architecture

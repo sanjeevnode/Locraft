@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropHeadersFooters, fontStyle, groupLines, isPageNumber, joinRuns, listMarker, rebuild, textOf, tidyRuns, type Bit, type PageText } from '@/engines/pdfword';
+import { dropHeadersFooters, fontStyle, groupLines, isPageNumber, isPara, joinRuns, listMarker, rebuild as rebuildBlocks, textOf, tidyRuns, type Bit, type PageText } from '@/engines/pdfword';
 
 // About half an em per character, like a proportional font.
 const bit = (str: string, x: number, y: number, size = 11, extra: Partial<Bit> = {}): Bit => ({ str, x, y, w: str.length * size * 0.5, size, ...extra });
@@ -7,6 +7,8 @@ const page = (bits: Bit[], height = 842): PageText => ({ width: 595, height, lin
 /** Lines of body text, 14 pt apart, each about 450 pt wide unless short. */
 const lines = (texts: string[], y: number, x = 72, size = 11) => texts.map((t, i) => bit(t, x, y + i * 14, size));
 const FULL = 'x'.repeat(82);
+/** These pages hold text alone, so every block is a paragraph. */
+const rebuild = (pages: PageText[], o: { pageBreaks: boolean }) => rebuildBlocks(pages, o).filter(isPara);
 
 describe('PDF to Word: fonts and lines', () => {
   it('reads bold and italic from font names', () => {
